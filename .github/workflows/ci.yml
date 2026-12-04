@@ -60,3 +60,24 @@ jobs:
       - name: Assets are well-formed
         run: |
           python -c "import xml.dom.minidom as m; m.parse('assets/icon.svg'); print('icon.svg OK')"
+
+  server-on-each-os:
+    # The server meets the operating system directly: Windows refuses to
+    # delete an open file and can name who holds it; a Mac deletes it anyway
+    # but honours Finder's Locked. Those tests skip on Linux, so they run on
+    # the systems the gallery ships for.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: pip install pytest watchdog
+      - name: Server tests
+        run: python -m pytest tests/test_server.py -q -rs

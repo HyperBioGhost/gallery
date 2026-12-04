@@ -3187,6 +3187,98 @@ def test_deleting_from_the_artifact_view_returns_to_where_the_grid_was(gallery, 
     assert abs(page.evaluate('window.scrollY') - 1500) < 2
 
 
+# ── a delete the operating system refuses ─────────────────────────────
+
+def refuse_delete_of(gallery, monkeypatch, name, holders):
+    """The server finds `name` held open by `holders`, as Windows reports it."""
+    real = pathlib.Path.unlink
+
+    def unlink(self, *a, **k):
+        if self.name == name:
+            e = PermissionError(13, 'in use')
+            e.winerror = 32
+            raise e
+        return real(self, *a, **k)
+    monkeypatch.setattr(pathlib.Path, 'unlink', unlink)
+    monkeypatch.setattr(gallery.mod, 'programs_holding_file', lambda p: list(holders))
+
+
+def answer_dialogs(page):
+    """Accept every confirm and alert; return the messages, in order."""
+    seen = []
+
+    def on_dialog(d):
+        seen.append(d.message)
+        d.accept()
+    page.on('dialog', on_dialog)
+    return seen
+
+
+def test_a_refused_delete_says_what_holds_the_file_and_stays(gallery, page, monkeypatch):
+    gallery.write('deck.docx', 'x')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    refuse_delete_of(gallery, monkeypatch, 'deck.docx', ['Microsoft Word'])
+    page.click('.card:has-text("deck.docx")')
+    page.wait_for_selector('#delete-btn:visible')
+    seen = answer_dialogs(page)
+    page.click('#delete-btn')
+    for _ in range(100):
+        if len(seen) >= 2:
+            break
+        page.wait_for_timeout(100)
+    assert len(seen) == 2, seen
+    assert seen[1] == ('Could not delete it.\n\n'
+                       'deck.docx is open in Microsoft Word. Close it there, then delete it again.')
+    assert page.locator('#detail-view.visible').count(), 'still on the artifact it could not delete'
+    assert (gallery.root / 'deck.docx').exists()
+
+
+def test_deleting_several_reports_only_the_refused_one(gallery, page, monkeypatch):
+    for n in ('a.md', 'b.md', 'c.md'):
+        gallery.write(n, 'x')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    refuse_delete_of(gallery, monkeypatch, 'b.md', ['Excel'])
+    select(page, 'a.md', 'b.md', 'c.md')
+    seen = answer_dialogs(page)
+    page.click('#delete-selected-btn')
+    page.wait_for_function("() => document.querySelectorAll('#grid .card').length === 1", timeout=10000)
+    page.wait_for_timeout(300)
+    assert seen[1] == '2 deleted. 1 could not be:\n\nb.md is open in Excel. Close it there, then delete it again.'
+    assert shown_cards(page) == ['b.md']
+
+
+def test_a_playing_video_lets_go_of_its_file_before_the_delete(gallery, page):
+    import shutil
+    shutil.copy(_mp4_path(), gallery.root / 'teaser.mp4')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    page.click('.card:has-text("teaser.mp4")')
+    page.wait_for_selector('#detail-preview video')
+    # What the page still holds at the moment it asks the server to delete.
+    page.evaluate("""() => {
+        const real = window.fetch;
+        window.fetch = (url, opts) => {
+            // Still tied to the file: it names it, or it has not been told to stop
+            // (currentSrc outlives a reset in Chromium, so networkState says
+            // whether it can still fetch: 1 idle, 2 loading).
+            if (String(url) === '/delete')
+                window.__heldAtDelete = [...document.querySelectorAll('video, audio')]
+                    .filter(m => (m.getAttribute('src') || '').includes('teaser.mp4')
+                              || m.querySelector('source')
+                              || (m.currentSrc.includes('teaser.mp4') && [1, 2].includes(m.networkState)))
+                    .map(m => m.outerHTML.slice(0, 120) + ' net=' + m.networkState);
+            return real(url, opts);
+        };
+    }""")
+    answer_dialogs(page)
+    page.click('#delete-btn')
+    page.wait_for_selector('#homepage:not(.hidden)')
+    assert page.evaluate('window.__heldAtDelete') == []
+    assert not (gallery.root / 'teaser.mp4').exists()
+
+
 def test_leaving_a_collection_returns_to_where_the_homepage_was(gallery, page):
     many(gallery, page, n=24)
     for i in range(12):

@@ -242,6 +242,162 @@ def test_delete_refuses_reserved_names(gallery):
     assert (gallery.root / 'gallery.html').exists()
 
 
+# ── a delete the operating system refuses ─────────────────────────────
+
+def _sharing_violation():
+    """What Windows raises for a file another program has open."""
+    e = PermissionError(13, 'The process cannot access the file because it is being used by another process')
+    e.winerror = 32
+    return e
+
+
+def refuse_unlink(monkeypatch, name, error_for_call):
+    """Make unlinking `name` raise error_for_call(n) on call n (None lets it through)."""
+    real = Path.unlink
+    calls = []
+
+    def unlink(self, *a, **k):
+        if self.name == name:
+            calls.append(1)
+            err = error_for_call(len(calls))
+            if err is not None:
+                raise err
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, 'unlink', unlink)
+    return calls
+
+
+def test_a_brief_hold_is_waited_out(gallery, monkeypatch):
+    gallery.write('deck.md', 'x')
+    calls = refuse_unlink(monkeypatch, 'deck.md', lambda n: _sharing_violation() if n <= 2 else None)
+    status, body = gallery.post('/delete', {'files': ['deck.md']})
+    assert status == 200 and body == {'deleted': ['deck.md'], 'failed': []}
+    assert len(calls) == 3 and not (gallery.root / 'deck.md').exists()
+    assert 'retry 2' in (gallery.root / 'gallery.log').read_text(encoding='utf-8')
+
+
+def test_a_file_held_by_a_program_names_the_program(gallery, monkeypatch):
+    gallery.write('deck.docx', 'x')
+    refuse_unlink(monkeypatch, 'deck.docx', lambda n: _sharing_violation())
+    monkeypatch.setattr(gallery.mod, 'programs_holding_file', lambda p: ['Microsoft Word'])
+    status, body = gallery.post('/delete', {'files': ['deck.docx']})
+    assert status == 200 and body['deleted'] == []
+    assert body['failed'] == [{'file': 'deck.docx', 'reason': 'in_use', 'holders': ['Microsoft Word'],
+                               'message': 'deck.docx is open in Microsoft Word. '
+                                          'Close it there, then delete it again.'}]
+    assert (gallery.root / 'deck.docx').exists()
+    assert gallery.names() == ['deck.docx'], 'still listed: it is still there'
+
+
+def test_a_hold_windows_cannot_name_says_so(gallery, monkeypatch):
+    gallery.write('deck.md', 'x')
+    refuse_unlink(monkeypatch, 'deck.md', lambda n: _sharing_violation())
+    monkeypatch.setattr(gallery.mod, 'programs_holding_file', lambda p: [])
+    body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    assert body['failed'][0]['message'] == ('Windows is still using deck.md, often for antivirus or search '
+                                            'indexing. Try again in a moment.')
+
+
+def test_a_permission_refusal_is_not_retried_and_says_so(gallery, monkeypatch):
+    gallery.write('deck.md', 'x')
+    calls = refuse_unlink(monkeypatch, 'deck.md', lambda n: PermissionError(13, 'Permission denied'))
+    body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    assert len(calls) == 1, 'only an open file is worth waiting for'
+    assert body['failed'][0]['reason'] == 'permission'
+    assert body['failed'][0]['message'] == 'You do not have permission to delete deck.md from the artifacts folder.'
+
+
+def test_one_refused_file_does_not_stop_the_rest(gallery, monkeypatch):
+    for n in ('a.md', 'b.md', 'c.md'):
+        gallery.write(n, 'x')
+    status, made = gallery.post('/collections/create', {'name': 'Kit', 'artifacts': ['a.md', 'b.md', 'c.md']})
+    assert status == 200
+    refuse_unlink(monkeypatch, 'b.md', lambda n: _sharing_violation())
+    monkeypatch.setattr(gallery.mod, 'programs_holding_file', lambda p: ['Excel'])
+    body = gallery.post('/delete', {'files': ['a.md', 'b.md', 'c.md']})[1]
+    assert body['deleted'] == ['a.md', 'c.md']
+    assert [f['file'] for f in body['failed']] == ['b.md']
+    stored = json.loads((gallery.root / 'collections.json').read_text(encoding='utf-8'))
+    assert stored['collections'][0]['artifacts'] == ['b.md'], 'the deleted ones leave their collection'
+    assert gallery.names() == ['b.md']
+
+
+def test_a_thumbnail_that_will_not_go_does_not_fail_the_delete(gallery, monkeypatch):
+    gallery.write('page.html', '<p>x</p>')
+    thumb = gallery.mod.thumbnail_path('page.html')
+    thumb.parent.mkdir(parents=True, exist_ok=True)
+    thumb.write_bytes(b'png')
+    refuse_unlink(monkeypatch, thumb.name, lambda n: _sharing_violation())
+    body = gallery.post('/delete', {'files': ['page.html']})[1]
+    assert body == {'deleted': ['page.html'], 'failed': []}
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows refuses to delete an open file')
+def test_windows_names_the_real_program_holding_the_file(gallery):
+    import subprocess
+    p = gallery.write('deck.md', 'x')
+    holder = subprocess.Popen([sys.executable, '-c',
+                               f"f = open({str(p)!r}, 'rb'); print('held', flush=True); "
+                               "import time; time.sleep(60)"], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == 'held'
+        body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    finally:
+        holder.kill()
+        holder.wait()
+    refused = body['failed'][0]
+    assert refused['reason'] == 'in_use'
+    assert len(refused['holders']) == 1 and refused['holders'][0] != gallery.mod.GALLERY_HOLDER, refused
+    assert refused['message'] == (f'deck.md is open in {refused["holders"][0]}. '
+                                  'Close it there, then delete it again.')
+    assert p.exists()
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows refuses to delete an open file')
+def test_windows_says_when_the_gallery_itself_holds_the_file(gallery):
+    p = gallery.write('teaser.mp4', 'x')
+    with open(p, 'rb'):                # the server runs in this process, as when it streams a video
+        body = gallery.post('/delete', {'files': ['teaser.mp4']})[1]
+    assert body['failed'][0]['holders'] == [gallery.mod.GALLERY_HOLDER]
+    assert body['failed'][0]['message'] == ('The gallery is still sending teaser.mp4 to a browser tab. '
+                                            'Try again in a moment.')
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='the read-only attribute blocks a delete only on Windows')
+def test_windows_read_only_file_says_how_to_clear_it(gallery):
+    import stat
+    p = gallery.write('deck.md', 'x')
+    p.chmod(stat.S_IREAD)
+    try:
+        body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    finally:
+        p.chmod(stat.S_IREAD | stat.S_IWRITE)
+    assert body['failed'][0]['reason'] == 'read_only'
+    assert 'Properties' in body['failed'][0]['message']
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='an open file blocks a delete only on Windows')
+def test_elsewhere_an_open_file_still_deletes(gallery):
+    p = gallery.write('deck.md', 'x')
+    with open(p, 'rb'):
+        body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    assert body == {'deleted': ['deck.md'], 'failed': []}
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason="Finder's Locked flag is macOS")
+def test_mac_finder_lock_says_how_to_clear_it(gallery):
+    import os
+    import stat
+    p = gallery.write('deck.md', 'x')
+    os.chflags(p, stat.UF_IMMUTABLE)
+    try:
+        body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    finally:
+        os.chflags(p, 0)
+    assert body['failed'][0]['reason'] == 'locked'
+    assert 'Get Info' in body['failed'][0]['message']
+
+
 # ── version + update check ────────────────────────────────────────────
 
 def test_version_endpoint_reports_the_build(gallery):

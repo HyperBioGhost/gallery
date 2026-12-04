@@ -189,6 +189,137 @@ def atomic_write_bytes(path: Path, data: bytes) -> None:
     _atomic(path, lambda p: p.write_bytes(data))
 
 
+# ── Deleting ─────────────────────────────────────────────────
+# When the operating system refuses a delete, the user is told the reason it
+# gave and, on Windows, which program holds the file, so they know what to
+# close. Windows refuses to delete a file any program has open. A Mac never
+# does: the name goes at once and the program keeps its copy until it closes
+# it, so there only a Finder lock or the folder's permissions refuse.
+
+class DeleteRefused(Exception):
+    def __init__(self, reason: str, message: str, holders=()):
+        super().__init__(message)
+        self.reason = reason            # in_use | read_only | locked | permission | error
+        self.message = message
+        self.holders = list(holders)
+
+    def as_dict(self, fname: str) -> dict:
+        return {'file': fname, 'reason': self.reason, 'message': self.message, 'holders': self.holders}
+
+
+WIN_SHARING_ERRORS = (32, 33)     # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+GALLERY_HOLDER = 'the gallery itself'
+
+
+def programs_holding_file(path: Path) -> list[str]:
+    """The programs Windows says have path open, by the name it shows users.
+
+    Asks the Restart Manager, the API behind Explorer's "the file is open in
+    Word". It takes about a second, so it is asked only after a refusal. Any
+    failure gives [] rather than hiding the refusal it explains.
+    """
+    if sys.platform != 'win32':
+        return []
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class RM_UNIQUE_PROCESS(ctypes.Structure):
+            _fields_ = [('dwProcessId', wintypes.DWORD), ('ProcessStartTime', wintypes.FILETIME)]
+
+        class RM_PROCESS_INFO(ctypes.Structure):
+            _fields_ = [('Process', RM_UNIQUE_PROCESS),
+                        ('strAppName', wintypes.WCHAR * 256),
+                        ('strServiceShortName', wintypes.WCHAR * 64),
+                        ('ApplicationType', ctypes.c_int),
+                        ('AppStatus', wintypes.ULONG),
+                        ('TSSessionId', wintypes.DWORD),
+                        ('bRestartable', wintypes.BOOL)]
+
+        rm = ctypes.WinDLL('rstrtmgr')
+        session = wintypes.DWORD()
+        key = ctypes.create_unicode_buffer(33)
+        if rm.RmStartSession(ctypes.byref(session), 0, key) != 0:
+            return []
+        try:
+            resources = (wintypes.LPCWSTR * 1)(str(path))
+            if rm.RmRegisterResources(session, 1, resources, 0, None, 0, None) != 0:
+                return []
+            needed, count, reasons = wintypes.UINT(), wintypes.UINT(0), wintypes.DWORD()
+            rm.RmGetList(session, ctypes.byref(needed), ctypes.byref(count), None, ctypes.byref(reasons))
+            if not needed.value:
+                return []
+            info = (RM_PROCESS_INFO * needed.value)()
+            count = wintypes.UINT(needed.value)
+            if rm.RmGetList(session, ctypes.byref(needed), ctypes.byref(count), info,
+                            ctypes.byref(reasons)) != 0:
+                return []
+        finally:
+            rm.RmEndSession(session)
+        names = []
+        for p in info[:count.value]:
+            name = GALLERY_HOLDER if p.Process.dwProcessId == os.getpid() else (p.strAppName or '').strip()
+            if name and name not in names:
+                names.append(name)
+        return names
+    except Exception:
+        log.warning('could not ask Windows who holds %s\n%s', path, traceback.format_exc())
+        return []
+
+
+def _refusal(path: Path, shown: str, err: OSError) -> DeleteRefused:
+    import stat as st
+    winerror = getattr(err, 'winerror', None)
+    if winerror in WIN_SHARING_ERRORS:
+        holders = programs_holding_file(path)
+        others = [h for h in holders if h != GALLERY_HOLDER]
+        if others:
+            return DeleteRefused('in_use', f'{shown} is open in {" and ".join(others)}. '
+                                           'Close it there, then delete it again.', holders)
+        if holders:
+            return DeleteRefused('in_use', f'The gallery is still sending {shown} to a browser tab. '
+                                           'Try again in a moment.', holders)
+        return DeleteRefused('in_use', f'Windows is still using {shown}, often for antivirus or search '
+                                       'indexing. Try again in a moment.')
+    try:
+        info = os.stat(path)
+    except OSError:
+        info = None
+    if info is not None and sys.platform == 'win32' and \
+            getattr(info, 'st_file_attributes', 0) & st.FILE_ATTRIBUTE_READONLY:
+        return DeleteRefused('read_only', f'{shown} is marked read-only. In File Explorer, right-click it, '
+                                          'choose Properties and clear Read-only, then delete it again.')
+    if info is not None and getattr(info, 'st_flags', 0) & (getattr(st, 'UF_IMMUTABLE', 0) | getattr(st, 'SF_IMMUTABLE', 0)):
+        return DeleteRefused('locked', f'{shown} is locked in Finder. Select it, choose File > Get Info and '
+                                       'clear Locked, then delete it again.')
+    if isinstance(err, PermissionError):
+        return DeleteRefused('permission', f'You do not have permission to delete {shown} '
+                                           'from the artifacts folder.')
+    return DeleteRefused('error', f'{shown} could not be deleted: {err.strerror or err}.')
+
+
+def remove_file(path: Path, shown: str) -> None:
+    """Delete path, or raise DeleteRefused saying why and what to do.
+
+    A Windows refusal because the file is open is retried for about half a
+    second first: antivirus, the search indexer and the gallery's own reads
+    hold a file only for moments.
+    """
+    for attempt in range(1, REPLACE_TRIES + 1):
+        try:
+            path.unlink()
+            return
+        except FileNotFoundError:
+            return                       # gone already, which is what was asked
+        except OSError as e:
+            if getattr(e, 'winerror', None) not in WIN_SHARING_ERRORS or attempt == REPLACE_TRIES:
+                refused = _refusal(path, shown, e)
+                log.warning('delete of %s refused (%s): %s', shown, e, refused.message)
+                raise refused from e
+            log.warning('delete of %s refused (%s); retry %d', shown, e, attempt)
+            time.sleep(0.03 * attempt)
+
+
 # ── Save history ─────────────────────────────────────────────
 # Snapshot before overwriting so a bad edit is recoverable. Bounded to
 # HISTORY_KEEP per file — this is undo, not version control.
@@ -1311,23 +1442,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 length = int(self.headers.get('Content-Length', 0))
                 body = json.loads(self.rfile.read(length))
                 names = body.get('files', [])
-                deleted = []
+                deleted, failed = [], []
+                # Each file stands alone: one refused file neither stops the
+                # rest nor leaves the ones already gone in their collections.
                 for fname in names:
                     fpath = (ROOT / fname).resolve()
                     if not fpath.is_relative_to(ROOT.resolve()) or fname in SKIP:
                         continue
-                    if fpath.is_file():
-                        fpath.unlink()
-                        thumbnail_path(fname).unlink(missing_ok=True)
-                        deleted.append(fname)
-                        continue
                     # A linked artifact: drop the pointer and leave the asset
                     # where its project keeps it.
                     pointer = ROOT / (fname + LINK_SUFFIX)
-                    if pointer.is_file():
-                        pointer.unlink()
+                    target = fpath if fpath.is_file() else pointer if pointer.is_file() else None
+                    if target is None:
+                        continue
+                    try:
+                        remove_file(target, fname)
+                    except DeleteRefused as refused:
+                        failed.append(refused.as_dict(fname))
+                        continue
+                    try:
                         thumbnail_path(fname).unlink(missing_ok=True)
-                        deleted.append(fname)
+                    except OSError:
+                        # A stale picture is harmless; the artifact is gone.
+                        log.warning('thumbnail of %s not removed\n%s', fname, traceback.format_exc())
+                    deleted.append(fname)
+                    if target is pointer:
                         log.info('removed link %s (asset untouched)', fname)
                 with _index_lock:
                     order = load_index()
@@ -1336,7 +1475,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 forget_members(deleted)
                 if deleted:
                     log.info('deleted %s', ', '.join(deleted))
-                self._json({'deleted': deleted})
+                self._json({'deleted': deleted, 'failed': failed})
             except Exception as e:
                 log.error('delete failed\n%s', traceback.format_exc())
                 self.send_error(500, str(e))

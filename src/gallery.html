@@ -3707,6 +3707,7 @@
     try {
       if (unsavedPicked.length) await discardUnsaved(unsavedPicked);
       if (!plain.length && !linkedNames.length) return true;
+      releaseMedia(plain.concat(linkedNames));
       const res = await fetch('/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -3726,6 +3727,16 @@
                      homePins.filter(p => !data.deleted.includes(p.artifact)));
       applyFilters();
       renderGrid();
+      // The operating system's reason, in the server's words: what holds the
+      // file and what to do about it.
+      const refused = data.failed || [];
+      if (refused.length) {
+        const head = data.deleted.length
+          ? data.deleted.length + ' deleted. ' + refused.length + ' could not be:'
+          : (refused.length === 1 ? 'Could not delete it.' : 'Could not delete them.');
+        alert(head + '\n\n' + refused.map(f => f.message).join('\n\n'));
+        return false;
+      }
       const missed = plain.concat(linkedNames).filter(n => !data.deleted.includes(n));
       if (missed.length) throw new Error('not removed: ' + missed.join(', '));
       return true;
@@ -3733,6 +3744,21 @@
       alert('Delete failed: ' + e.message);
       return false;
     }
+  }
+
+  // A playing video keeps its file open on the server while it streams, and
+  // Windows will not delete an open file. Let go of it first.
+  function releaseMedia(names) {
+    const paths = new Set(names.map(n => '/files/' + encodeURIComponent(n)));
+    document.querySelectorAll('video, audio').forEach(m => {
+      let p;
+      try { p = new URL(m.currentSrc || m.src, location.href).pathname; } catch (e) { return; }
+      if (!paths.has(p)) return;
+      m.pause();
+      m.removeAttribute('src');
+      m.querySelectorAll('source').forEach(s => s.remove());
+      m.load();
+    });
   }
 
   async function deleteSelected() {
