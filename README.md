@@ -43,6 +43,8 @@ Any other file in the artifacts folder still gets a card, with its type shown.
 - **View as** shows a file as a different type, for example a `.txt` that is really Markdown.
 - **Export** downloads the file as it is. Markdown can also be saved as HTML, Word or PDF; HTML as PDF or a PNG screenshot; diagrams as SVG or PNG.
 - **Open in tab** opens the artifact on its own, and the trash button deletes the one you are looking at.
+- **Recycle Bin** keeps what you delete until you empty it. Restore puts an artifact back, with "(restored)" added to its name and in the collection it came from. Delete or Empty Recycle Bin removes it from your computer for good. The count beside Recycle Bin turns orange at 10, red at 20, and keeps growing past 50.
+- If Windows will not let go of a file, for example because it is open in Word, the gallery says which program has it.
 - **Back** returns to the same place in the grid you left.
 
 ## Install
@@ -117,7 +119,7 @@ If you pasted the gallery instructions into another AI agent, delete them from t
 
 **Privacy.** The gallery only accepts connections from your own computer, and only the gallery page itself can change artifacts: other websites open in your browser cannot. Checking for a new version is the only request it makes to the internet. To turn that off, set `CLAUDE_GALLERY_NO_UPDATE_CHECK` to `1` and restart the gallery: on Windows run `setx CLAUDE_GALLERY_NO_UPDATE_CHECK 1` in PowerShell, on a Mac run `launchctl setenv CLAUDE_GALLERY_NO_UPDATE_CHECK 1` in Terminal.
 
-**Where things are kept.** Collections and pins never move files on disk; they are kept in `collections.json` in the artifacts folder. Earlier versions of edited files are in a hidden `.history` folder there.
+**Where things are kept.** Collections and pins never move files on disk; they are kept in `collections.json` in the artifacts folder. Earlier versions of edited files are in a hidden `.history` folder there, and deleted artifacts in a hidden `.recycle-bin` folder until you empty the Recycle Bin.
 
 **Reporting a problem.** Activity and errors are logged to `gallery.log`, in `Documents\ClaudeGallery` on Windows and `ClaudeGallery` in your home folder on a Mac. Attach it to a report on the [Issues page](https://github.com/HyperBioGhost/claude-gallery/issues).
 

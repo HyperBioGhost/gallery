@@ -298,16 +298,17 @@ def _refusal(path: Path, shown: str, err: OSError) -> DeleteRefused:
     return DeleteRefused('error', f'{shown} could not be deleted: {err.strerror or err}.')
 
 
-def remove_file(path: Path, shown: str) -> None:
-    """Delete path, or raise DeleteRefused saying why and what to do.
+def _refusable(act, path: Path, shown: str) -> None:
+    """Run act() on path, or raise DeleteRefused saying why and what to do.
 
     A Windows refusal because the file is open is retried for about half a
     second first: antivirus, the search indexer and the gallery's own reads
-    hold a file only for moments.
+    hold a file only for moments. Moving a file is refused exactly as
+    deleting it is (measured: WinError 32 for both).
     """
     for attempt in range(1, REPLACE_TRIES + 1):
         try:
-            path.unlink()
+            act()
             return
         except FileNotFoundError:
             return                       # gone already, which is what was asked
@@ -318,6 +319,190 @@ def remove_file(path: Path, shown: str) -> None:
                 raise refused from e
             log.warning('delete of %s refused (%s); retry %d', shown, e, attempt)
             time.sleep(0.03 * attempt)
+
+
+def remove_file(path: Path, shown: str) -> None:
+    """Delete path for good, or raise DeleteRefused."""
+    _refusable(path.unlink, path, shown)
+
+
+# ── Recycle Bin ──────────────────────────────────────────────
+# Delete moves an artifact here, inside the artifacts folder, so it is a
+# rename on the same disk: instant, whatever the size, and nothing leaves the
+# computer. Each one gets a folder of its own (two deleted "deck.md" never
+# meet) holding the file, its edit history, its card picture and meta.json.
+# It stays until the user restores it or empties the bin; nothing expires.
+# The folder's name starts with a dot, so the listing and the watcher ignore it.
+
+BIN_FOLDER = '.recycle-bin'
+BIN_META = 'meta.json'
+RESTORED_MARK = ' (restored)'
+
+
+def bin_dir() -> Path:
+    return ROOT / BIN_FOLDER
+
+
+def _bin_items() -> list[tuple[Path, dict]]:
+    """Every item in the bin with its meta, newest first. An item whose file
+    is gone (a crash between steps) is left out."""
+    out = []
+    try:
+        entries = list(os.scandir(bin_dir()))
+    except FileNotFoundError:
+        return []
+    for e in entries:
+        if not e.is_dir():
+            continue
+        folder = Path(e.path)
+        try:
+            meta = json.loads((folder / BIN_META).read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        if not isinstance(meta, dict) or not isinstance(meta.get('name'), str) \
+                or not (folder / meta.get('stored', '')).is_file():
+            continue
+        meta['id'] = folder.name
+        out.append((folder, meta))
+    out.sort(key=lambda fm: fm[1].get('deleted', 0), reverse=True)
+    return out
+
+
+def bin_count() -> int:
+    return len(_bin_items())
+
+
+def bin_view() -> dict:
+    items = [{k: m.get(k) for k in ('id', 'name', 'link', 'deleted', 'size', 'collection')}
+             for _, m in _bin_items()]
+    return {'items': items, 'count': len(items), 'size': sum(i['size'] or 0 for i in items)}
+
+
+def _move_aside(src: Path, dst: Path, what: str) -> None:
+    """Move what travels with an artifact (history, card picture). Losing one
+    is logged and never blocks the artifact itself."""
+    if not src.exists():
+        return
+    try:
+        os.replace(src, dst)
+    except OSError:
+        log.warning('%s not moved from %s to %s\n%s', what, src, dst, traceback.format_exc())
+
+
+def move_to_bin(fname: str, target: Path, home) -> None:
+    """Move one artifact (its file, or its .link pointer) into the bin, or raise
+    DeleteRefused with the file left where it was."""
+    folder = bin_dir() / f'{_now_ms()}-{secrets.token_hex(3)}'
+    folder.mkdir(parents=True)
+    try:
+        size = target.stat().st_size
+    except OSError:
+        size = 0
+    # The meta first: if the gallery stops between the two, an item with no
+    # file is skipped, while a file with no meta could never be restored.
+    atomic_write_text(folder / BIN_META, json.dumps({
+        'name': fname, 'stored': target.name, 'link': target.name != fname,
+        'deleted': _now_ms(), 'size': size, 'collection': home,
+    }, ensure_ascii=False))
+    try:
+        _refusable(lambda: os.replace(target, folder / target.name), target, fname)
+    except DeleteRefused:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    _move_aside(HISTORY_DIR / fname, folder / 'history', 'history')
+    _move_aside(thumbnail_path(fname), folder / 'thumbnail.png', 'thumbnail')
+
+
+def restored_name(fname: str, taken: set) -> str:
+    """deck.md -> "deck (restored).md". Every restored artifact says so; one
+    already marked is not marked twice, and a clash counts up."""
+    suffix = Path(fname).suffix if '.' in fname.strip('.') else ''
+    stem = fname[:len(fname) - len(suffix)] if suffix else fname
+    base = stem
+    if base.endswith(RESTORED_MARK):
+        base = base[:-len(RESTORED_MARK)]
+    else:
+        head, sep, tail = base.rpartition(' (restored ')
+        if sep and tail.endswith(')') and tail[:-1].isdigit():
+            base = head
+    candidate, n = f'{base}{RESTORED_MARK}{suffix}', 2
+    while candidate in taken:
+        candidate, n = f'{base} (restored {n}){suffix}', n + 1
+    return candidate
+
+
+def restore_from_bin(ids) -> dict:
+    """Put items back under their "(restored)" name, into their collection if
+    it still exists, else onto the homepage. Pins do not come back."""
+    by_id = {m['id']: (f, m) for f, m in _bin_items()}
+    restored, failed = [], []
+    for item_id in ids:
+        if item_id not in by_id:
+            continue
+        folder, meta = by_id[item_id]
+        taken = {e.name for e in os.scandir(ROOT)}
+        taken |= {n[:-len(LINK_SUFFIX)] for n in taken if n.endswith(LINK_SUFFIX)}
+        new = restored_name(meta['name'], taken)
+        stored = folder / meta['stored']
+        dest = ROOT / (new + LINK_SUFFIX if meta.get('link') else new)
+        try:
+            _refusable(lambda: os.replace(stored, dest), stored, meta['name'])
+        except DeleteRefused as refused:
+            failed.append(refused.as_dict(meta['name']))
+            continue
+        _move_aside(folder / 'history', HISTORY_DIR / new, 'history')
+        THUMBNAIL_DIR.mkdir(parents=True, exist_ok=True)
+        _move_aside(folder / 'thumbnail.png', thumbnail_path(new), 'thumbnail')
+        shutil.rmtree(folder, ignore_errors=True)
+        register_file(new)
+        home = None
+        if meta.get('collection'):
+            with _collections_lock:
+                store = load_store()
+                c = find_collection(store['collections'], cid=meta['collection'])
+                if c is not None:
+                    file_into(store, c, [new])
+                    save_store(store)
+                    home = c['name']
+        restored.append({'id': item_id, 'name': new, 'collection': home})
+        log.info('restored %s from the Recycle Bin as %s', meta['name'], new)
+    if restored:
+        announce(COLLECTIONS_EVENT)
+        announce(FOLDER_EVENT)
+    return {'restored': restored, 'failed': failed}
+
+
+def delete_from_bin(ids=None) -> dict:
+    """Delete items for good: off the computer. None means empty the bin."""
+    items = _bin_items()
+    wanted = None if ids is None else set(ids)
+    deleted, failed = [], []
+    for folder, meta in items:
+        if wanted is not None and meta['id'] not in wanted:
+            continue
+        stored = folder / meta['stored']
+        try:
+            try:
+                remove_file(stored, meta['name'])
+            except DeleteRefused as refused:
+                if refused.reason != 'read_only':
+                    raise
+                # The user asked for this one gone for good, as Explorer does
+                # after its own question: clear Read-only and delete it.
+                import stat as st
+                os.chmod(stored, st.S_IREAD | st.S_IWRITE)
+                remove_file(stored, meta['name'])
+        except DeleteRefused as refused:
+            failed.append(refused.as_dict(meta['name']))
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+        if folder.exists():
+            log.warning('Recycle Bin item %s left partly on disk', folder.name)
+        deleted.append(meta['id'])
+    if deleted:
+        log.info('deleted for good from the Recycle Bin: %d', len(deleted))
+        announce(FOLDER_EVENT)
+    return {'deleted': deleted, 'failed': failed}
 
 
 # ── Save history ─────────────────────────────────────────────
@@ -1443,6 +1628,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(length))
                 names = body.get('files', [])
                 deleted, failed = [], []
+                # Where each one lives, so a restore can put it back there.
+                try:
+                    with _collections_lock:
+                        homes = {n: c['id'] for c in load_store()['collections'] for n in c['artifacts']}
+                except CollectionError:
+                    homes = {}
                 # Each file stands alone: one refused file neither stops the
                 # rest nor leaves the ones already gone in their collections.
                 for fname in names:
@@ -1456,28 +1647,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if target is None:
                         continue
                     try:
-                        remove_file(target, fname)
+                        move_to_bin(fname, target, homes.get(fname))
                     except DeleteRefused as refused:
                         failed.append(refused.as_dict(fname))
                         continue
-                    try:
-                        thumbnail_path(fname).unlink(missing_ok=True)
-                    except OSError:
-                        # A stale picture is harmless; the artifact is gone.
-                        log.warning('thumbnail of %s not removed\n%s', fname, traceback.format_exc())
                     deleted.append(fname)
                     if target is pointer:
-                        log.info('removed link %s (asset untouched)', fname)
+                        log.info('moved link %s to the Recycle Bin (asset untouched)', fname)
                 with _index_lock:
                     order = load_index()
                     order = [n for n in order if n not in deleted]
                     save_index(order)
                 forget_members(deleted)
                 if deleted:
-                    log.info('deleted %s', ', '.join(deleted))
-                self._json({'deleted': deleted, 'failed': failed})
+                    log.info('moved to the Recycle Bin: %s', ', '.join(deleted))
+                    announce(FOLDER_EVENT)
+                self._json({'deleted': deleted, 'failed': failed, 'bin': bin_count()})
             except Exception as e:
                 log.error('delete failed\n%s', traceback.format_exc())
+                self.send_error(500, str(e))
+
+        elif path in ('/bin/restore', '/bin/delete', '/bin/empty'):
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                body = json.loads(self.rfile.read(length) or b'{}')
+                ids = body.get('ids', [])
+                if path != '/bin/empty' and (not isinstance(ids, list)
+                                             or not all(isinstance(i, str) for i in ids)):
+                    self._json({'error': '"ids" must be a list of Recycle Bin ids'}, 400)
+                    return
+                if path == '/bin/restore':
+                    reply = restore_from_bin(ids)
+                else:
+                    reply = delete_from_bin(None if path == '/bin/empty' else ids)
+                reply['bin'] = bin_count()
+                self._json(reply)
+            except Exception as e:
+                log.error('%s failed\n%s', path, traceback.format_exc())
                 self.send_error(500, str(e))
 
         elif path == '/thumb':
@@ -1805,7 +2011,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except CollectionError as e:
                 # Shown on the page; the artifacts themselves still list.
                 reply.update({'collections': [], 'pinned': [], 'collections_error': str(e)})
+            reply['bin'] = bin_count()
             self._json(reply)
+
+        elif path == '/bin':
+            self._json(bin_view())
 
         elif path == '/version':
             # "app" lets a second start recognise this as a gallery; "note"

@@ -252,18 +252,29 @@ def _sharing_violation():
 
 
 def refuse_unlink(monkeypatch, name, error_for_call):
-    """Make unlinking `name` raise error_for_call(n) on call n (None lets it through)."""
-    real = Path.unlink
+    """Make deleting or moving `name` raise error_for_call(n) on call n (None
+    lets it through). Delete moves into the Recycle Bin, emptying it deletes;
+    Windows refuses both the same way for an open file."""
+    import os
+    real_unlink, real_replace = Path.unlink, os.replace
     calls = []
 
-    def unlink(self, *a, **k):
-        if self.name == name:
+    def check(path):
+        if Path(path).name == name:
             calls.append(1)
             err = error_for_call(len(calls))
             if err is not None:
                 raise err
-        return real(self, *a, **k)
+
+    def unlink(self, *a, **k):
+        check(self)
+        return real_unlink(self, *a, **k)
+
+    def replace(src, dst, *a, **k):
+        check(src)
+        return real_replace(src, dst, *a, **k)
     monkeypatch.setattr(Path, 'unlink', unlink)
+    monkeypatch.setattr(os, 'replace', replace)
     return calls
 
 
@@ -271,9 +282,20 @@ def test_a_brief_hold_is_waited_out(gallery, monkeypatch):
     gallery.write('deck.md', 'x')
     calls = refuse_unlink(monkeypatch, 'deck.md', lambda n: _sharing_violation() if n <= 2 else None)
     status, body = gallery.post('/delete', {'files': ['deck.md']})
-    assert status == 200 and body == {'deleted': ['deck.md'], 'failed': []}
+    assert status == 200 and body == {'deleted': ['deck.md'], 'failed': [], 'bin': 1}
     assert len(calls) == 3 and not (gallery.root / 'deck.md').exists()
     assert 'retry 2' in (gallery.root / 'gallery.log').read_text(encoding='utf-8')
+
+
+def test_a_refused_delete_leaves_nothing_in_the_bin(gallery, monkeypatch):
+    gallery.write('deck.md', 'x')
+    refuse_unlink(monkeypatch, 'deck.md', lambda n: _sharing_violation())
+    monkeypatch.setattr(gallery.mod, 'programs_holding_file', lambda p: [])
+    body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    assert body['bin'] == 0
+    assert gallery.get('/bin')[1]['count'] == 0
+    bin_dir = gallery.root / '.recycle-bin'
+    assert not bin_dir.exists() or not any(bin_dir.iterdir()), 'no half-made item left behind'
 
 
 def test_a_file_held_by_a_program_names_the_program(gallery, monkeypatch):
@@ -329,7 +351,7 @@ def test_a_thumbnail_that_will_not_go_does_not_fail_the_delete(gallery, monkeypa
     thumb.write_bytes(b'png')
     refuse_unlink(monkeypatch, thumb.name, lambda n: _sharing_violation())
     body = gallery.post('/delete', {'files': ['page.html']})[1]
-    assert body == {'deleted': ['page.html'], 'failed': []}
+    assert body == {'deleted': ['page.html'], 'failed': [], 'bin': 1}
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='Windows refuses to delete an open file')
@@ -364,16 +386,35 @@ def test_windows_says_when_the_gallery_itself_holds_the_file(gallery):
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='the read-only attribute blocks a delete only on Windows')
-def test_windows_read_only_file_says_how_to_clear_it(gallery):
+def test_windows_read_only_file_goes_to_the_bin_and_out_of_it(gallery):
+    """Windows moves a read-only file but will not delete it. Emptying the bin
+    is the user's answer, as after Explorer's own question, so it clears the
+    attribute and deletes."""
     import stat
     p = gallery.write('deck.md', 'x')
     p.chmod(stat.S_IREAD)
+    body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    assert body['deleted'] == ['deck.md']
+    item = next((gallery.root / '.recycle-bin').iterdir())
     try:
-        body = gallery.post('/delete', {'files': ['deck.md']})[1]
+        body = gallery.post('/bin/empty', {})[1]
     finally:
-        p.chmod(stat.S_IREAD | stat.S_IWRITE)
-    assert body['failed'][0]['reason'] == 'read_only'
-    assert 'Properties' in body['failed'][0]['message']
+        if (item / 'deck.md').exists():
+            (item / 'deck.md').chmod(stat.S_IREAD | stat.S_IWRITE)
+    assert body['failed'] == [] and len(body['deleted']) == 1
+    assert not item.exists()
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows refuses to delete an open file')
+def test_windows_names_who_holds_a_file_being_deleted_for_good(gallery):
+    gallery.write('deck.md', 'x')
+    gallery.post('/delete', {'files': ['deck.md']})
+    stored = next((gallery.root / '.recycle-bin').iterdir()) / 'deck.md'
+    with open(stored, 'rb'):
+        body = gallery.post('/bin/empty', {})[1]
+    assert body['deleted'] == [] and body['bin'] == 1
+    assert body['failed'][0]['message'].startswith('The gallery is still sending deck.md')
+    assert stored.exists()
 
 
 @pytest.mark.skipif(sys.platform == 'win32', reason='an open file blocks a delete only on Windows')
@@ -381,7 +422,10 @@ def test_elsewhere_an_open_file_still_deletes(gallery):
     p = gallery.write('deck.md', 'x')
     with open(p, 'rb'):
         body = gallery.post('/delete', {'files': ['deck.md']})[1]
-    assert body == {'deleted': ['deck.md'], 'failed': []}
+        assert body == {'deleted': ['deck.md'], 'failed': [], 'bin': 1}
+        stored = next((gallery.root / '.recycle-bin').iterdir()) / 'deck.md'
+        body = gallery.post('/bin/empty', {})[1]
+    assert body['failed'] == [] and not stored.exists()
 
 
 @pytest.mark.skipif(sys.platform != 'darwin', reason="Finder's Locked flag is macOS")
@@ -396,6 +440,141 @@ def test_mac_finder_lock_says_how_to_clear_it(gallery):
         os.chflags(p, 0)
     assert body['failed'][0]['reason'] == 'locked'
     assert 'Get Info' in body['failed'][0]['message']
+
+
+# ── Recycle Bin ───────────────────────────────────────────────────────
+
+def bin_items(gallery):
+    return gallery.get('/bin')[1]['items']
+
+
+def test_delete_moves_the_artifact_and_what_goes_with_it_to_the_bin(gallery):
+    gallery.write('deck.md', 'first')
+    gallery.post('/save', {'file': 'deck.md', 'content': 'second'})        # makes a history snapshot
+    history = gallery.root / '.history' / 'deck.md'
+    assert history.is_dir() and any(history.iterdir())
+    thumb = gallery.mod.thumbnail_path('deck.md')
+    thumb.parent.mkdir(parents=True, exist_ok=True)
+    thumb.write_bytes(b'png')
+    status, made = gallery.post('/collections/create', {'name': 'Kit', 'artifacts': ['deck.md']})
+    body = gallery.post('/delete', {'files': ['deck.md']})[1]
+    assert body['deleted'] == ['deck.md'] and body['bin'] == 1
+    assert not (gallery.root / 'deck.md').exists() and not history.exists() and not thumb.exists()
+    assert 'deck.md' not in gallery.names()
+    assert gallery.get('/list')[1]['bin'] == 1
+    [item] = bin_items(gallery)
+    assert item['name'] == 'deck.md' and item['size'] == len('second') and item['link'] is False
+    assert item['collection'] == made['collections'][0]['id']
+    folder = gallery.root / '.recycle-bin' / item['id']
+    assert (folder / 'deck.md').read_text(encoding='utf-8') == 'second'
+    assert any((folder / 'history').iterdir()) and (folder / 'thumbnail.png').read_bytes() == b'png'
+
+
+def test_two_deleted_artifacts_with_one_name_both_keep(gallery):
+    gallery.write('deck.md', 'one')
+    gallery.post('/delete', {'files': ['deck.md']})
+    gallery.write('deck.md', 'two')
+    gallery.post('/delete', {'files': ['deck.md']})
+    items = bin_items(gallery)
+    assert [i['name'] for i in items] == ['deck.md', 'deck.md']
+    stored = sorted((gallery.root / '.recycle-bin' / i['id'] / 'deck.md').read_text() for i in items)
+    assert stored == ['one', 'two']
+
+
+def test_restore_marks_the_name_and_puts_it_back_where_it_lived(gallery):
+    gallery.write('deck.md', 'first')
+    gallery.post('/save', {'file': 'deck.md', 'content': 'second'})
+    gallery.write('other.md', 'x')
+    made = gallery.post('/collections/create', {'name': 'Kit', 'artifacts': ['deck.md']})[1]
+    gallery.post('/collections/pin', {'artifacts': ['deck.md']})
+    thumb = gallery.mod.thumbnail_path('deck.md')
+    thumb.parent.mkdir(parents=True, exist_ok=True)
+    thumb.write_bytes(b'png')
+    gallery.post('/delete', {'files': ['deck.md']})
+    [item] = bin_items(gallery)
+    body = gallery.post('/bin/restore', {'ids': [item['id']]})[1]
+    assert body['restored'] == [{'id': item['id'], 'name': 'deck (restored).md', 'collection': 'Kit'}]
+    assert body['bin'] == 0 and bin_items(gallery) == []
+    assert (gallery.root / 'deck (restored).md').read_text(encoding='utf-8') == 'second'
+    assert gallery.names()[0] == 'deck (restored).md', 'listed first, like anything new'
+    assert gallery.get('/history?file=' + 'deck%20(restored).md')[1]['snapshots'], 'its history came back'
+    assert gallery.mod.thumbnail_path('deck (restored).md').read_bytes() == b'png'
+    view = gallery.get('/list')[1]
+    kit = next(c for c in view['collections'] if c['id'] == made['collections'][0]['id'])
+    assert kit['artifacts'] == ['deck (restored).md'] and kit['pinned'] == [], 'back in, unpinned'
+    assert not (gallery.root / '.recycle-bin' / item['id']).exists()
+
+
+def test_restore_after_its_collection_went_lands_on_the_homepage(gallery):
+    gallery.write('deck.md', 'x')
+    made = gallery.post('/collections/create', {'name': 'Kit', 'artifacts': ['deck.md']})[1]
+    gallery.post('/delete', {'files': ['deck.md']})
+    gallery.post('/collections/delete', {'id': made['collections'][0]['id']})
+    body = gallery.post('/bin/restore', {'ids': [bin_items(gallery)[0]['id']]})[1]
+    assert body['restored'][0]['collection'] is None
+    assert 'deck (restored).md' in gallery.names()
+
+
+def test_a_restored_link_comes_back_as_a_link(gallery, tmp_path):
+    asset = tmp_path / 'elsewhere' / 'deck.html'
+    asset.parent.mkdir()
+    asset.write_text('<p>x</p>', encoding='utf-8')
+    (gallery.root / 'deck.html.link').write_text(str(asset) + '\n', encoding='utf-8')
+    gallery.post('/delete', {'files': ['deck.html']})
+    [item] = bin_items(gallery)
+    assert item['link'] is True and asset.exists()
+    gallery.post('/bin/restore', {'ids': [item['id']]})
+    assert (gallery.root / 'deck (restored).html.link').is_file()
+    assert 'deck (restored).html' in gallery.names()
+
+
+@pytest.mark.parametrize('name,taken,expected', [
+    ('deck.md', set(), 'deck (restored).md'),
+    ('deck.md', {'deck (restored).md'}, 'deck (restored 2).md'),
+    ('deck.md', {'deck (restored).md', 'deck (restored 2).md'}, 'deck (restored 3).md'),
+    ('deck (restored).md', set(), 'deck (restored).md'),
+    ('deck (restored 2).md', {'deck (restored).md'}, 'deck (restored 2).md'),
+    ('Makefile', set(), 'Makefile (restored)'),
+    ('report.final.md', set(), 'report.final (restored).md'),
+    ('提案 v2.md', set(), '提案 v2 (restored).md'),
+])
+def test_restored_names(gallery, name, taken, expected):
+    assert gallery.mod.restored_name(name, taken) == expected
+
+
+def test_delete_for_good_and_empty(gallery):
+    for n in ('a.md', 'b.md', 'c.md'):
+        gallery.write(n, 'x')
+    gallery.post('/delete', {'files': ['a.md', 'b.md', 'c.md']})
+    ids = {i['name']: i['id'] for i in bin_items(gallery)}
+    body = gallery.post('/bin/delete', {'ids': [ids['b.md']]})[1]
+    assert body == {'deleted': [ids['b.md']], 'failed': [], 'bin': 2}
+    assert not (gallery.root / '.recycle-bin' / ids['b.md']).exists()
+    body = gallery.post('/bin/empty', {})[1]
+    assert sorted(body['deleted']) == sorted([ids['a.md'], ids['c.md']]) and body['bin'] == 0
+    assert list((gallery.root / '.recycle-bin').iterdir()) == []
+
+
+def test_an_item_left_half_made_is_not_listed(gallery):
+    half = gallery.root / '.recycle-bin' / '1-abc'
+    half.mkdir(parents=True)
+    (half / 'meta.json').write_text(json.dumps({'name': 'gone.md', 'stored': 'gone.md', 'deleted': 1}),
+                                    encoding='utf-8')
+    assert gallery.get('/bin')[1]['count'] == 0
+    assert gallery.get('/list')[1]['bin'] == 0
+
+
+def test_bin_requests_need_a_list_of_ids(gallery):
+    assert gallery.post('/bin/restore', {'ids': 'all'})[0] == 400
+    assert gallery.post('/bin/delete', {'ids': [1]})[0] == 400
+
+
+def test_the_bin_is_not_an_artifact(gallery):
+    gallery.write('deck.md', 'x')
+    gallery.post('/delete', {'files': ['deck.md']})
+    assert gallery.names() == []
+    assert gallery.post('/delete', {'files': ['.recycle-bin']})[1]['deleted'] == []
+    assert (gallery.root / '.recycle-bin').is_dir()
 
 
 # ── version + update check ────────────────────────────────────────────

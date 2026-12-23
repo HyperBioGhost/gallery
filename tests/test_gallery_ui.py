@@ -1072,18 +1072,17 @@ def test_removing_a_linked_artifact_says_the_asset_stays(gallery, page):
     page.reload(wait_until='networkidle')
     wait_for_app(page)
 
-    prompts = []
-    page.on('dialog', lambda d: (prompts.append(d.message), d.accept()))
     page.click('#select-mode-btn')
     page.check('.card:has-text("music.wav") .select-check')
     page.click('#delete-selected-btn')
+    q = answer_question(page, 'delete')
     page.wait_for_function(
         "() => !document.body.innerText.includes('music.wav')", timeout=5000)
 
-    assert prompts and 'only the link is removed' in prompts[0], prompts
-    assert 'PERMANENTLY DELETE' not in prompts[0], prompts[0]
+    assert 'those files stay where they are' in q['why'], q
     assert asset.is_file(), 'the asset must survive'
     assert not (gallery.root / 'music.wav.link').exists()
+    assert in_bin(gallery) == ['music.wav']
 
 
 def test_video_card_picture_comes_from_a_real_frame(gallery, page):
@@ -1908,13 +1907,34 @@ def test_first_save_of_a_new_file_confirms_without_undo(gallery, page):
 def test_delete_removes_the_card(gallery, page):
     gallery.write('doomed.md', 'x')
     page.reload(wait_until='networkidle')
+    wait_for_app(page)
     page.click('#select-mode-btn')
     page.check('.card:has-text("doomed.md") .select-check')
-    page.once('dialog', lambda d: d.accept())
     page.click('#delete-selected-btn')
+    answer_question(page, 'delete')
     page.wait_for_function(
         "() => !document.body.innerText.includes('doomed.md')", timeout=5000)
     assert not (gallery.root / 'doomed.md').exists()
+    assert in_bin(gallery) == ['doomed.md']
+
+
+def answer_question(page, choice):
+    """Wait for the gallery's own question, read it, and press `choice`."""
+    page.wait_for_selector('#leave-guard.visible', timeout=5000)
+    q = page.evaluate("""() => ({
+        title: document.getElementById('guard-title').textContent,
+        why: document.getElementById('guard-why').textContent,
+        list: document.getElementById('guard-list').textContent,
+        buttons: [...document.querySelectorAll('#guard-actions button')].map(b => b.textContent),
+        focused: document.activeElement && document.activeElement.textContent })""")
+    page.click(f'#guard-{choice}')
+    page.wait_for_selector('#leave-guard', state='hidden')
+    return q
+
+
+def in_bin(gallery):
+    """Names in the Recycle Bin, as the server lists them."""
+    return sorted(i['name'] for i in gallery.get('/bin')[1]['items'])
 
 
 def open_card(page, name):
@@ -1928,13 +1948,14 @@ def test_deleting_from_the_artifact_view_returns_home(gallery, page):
     wait_for_app(page)
     open_card(page, 'doomed.md')
     assert page.locator('#delete-btn').get_attribute('title') == 'Delete this artifact'
-    prompts = []
-    page.on('dialog', lambda d: (prompts.append(d.message), d.accept()))
     page.click('#delete-btn')
+    q = answer_question(page, 'delete')
     page.wait_for_selector('#homepage:not(.hidden)', timeout=5000)
-    assert prompts and prompts[0].startswith('PERMANENTLY DELETE 1 file'), prompts
-    assert 'doomed.md' in prompts[0]
+    assert q['title'] == 'Move to the Recycle Bin?', q
+    assert q['why'] == 'You can restore it from the Recycle Bin.', q
+    assert q['list'] == 'doomed.md' and q['buttons'] == ['Cancel', 'Delete'] and q['focused'] == 'Delete', q
     assert not (gallery.root / 'doomed.md').exists()
+    assert in_bin(gallery) == ['doomed.md']
     assert page.locator('.card:has-text("doomed.md")').count() == 0
     assert not page.locator('#detail-view').is_visible()
 
@@ -1944,8 +1965,8 @@ def test_cancelling_a_delete_keeps_the_artifact_open(gallery, page):
     page.reload(wait_until='networkidle')
     wait_for_app(page)
     open_card(page, 'keeper.md')
-    page.on('dialog', lambda d: d.dismiss())
     page.click('#delete-btn')
+    answer_question(page, 'cancel')
     page.wait_for_timeout(300)
     assert (gallery.root / 'keeper.md').is_file()
     assert page.locator('#detail-view').is_visible()
@@ -1962,12 +1983,10 @@ def test_removing_a_link_from_the_artifact_view_keeps_the_asset(gallery, page):
     wait_for_app(page)
     open_card(page, 'music.wav')
     assert 'the asset stays' in page.locator('#delete-btn').get_attribute('title')
-    prompts = []
-    page.on('dialog', lambda d: (prompts.append(d.message), d.accept()))
     page.click('#delete-btn')
+    q = answer_question(page, 'delete')
     page.wait_for_selector('#homepage:not(.hidden)', timeout=5000)
-    assert prompts and 'only the link is removed' in prompts[0], prompts
-    assert 'PERMANENTLY DELETE' not in prompts[0]
+    assert 'those files stay where they are' in q['why'], q
     assert asset.is_file(), 'the asset must survive'
     assert not (gallery.root / 'music.wav.link').exists()
 
@@ -1976,11 +1995,12 @@ def test_discarding_a_paste_from_its_view_asks_once(gallery, page):
     paste_text(page, '# Scratch notes\n\nthrowaway')
     page.wait_for_selector('#unsaved-badge:visible', timeout=15000)
     assert page.locator('#delete-btn').get_attribute('title') == 'Discard this paste'
-    prompts = []
-    page.on('dialog', lambda d: (prompts.append(d.message), d.accept()))
     page.click('#delete-btn')
+    q = answer_question(page, 'delete')
     page.wait_for_selector('#homepage:not(.hidden)', timeout=5000)
-    assert prompts and prompts[0].startswith('DISCARD 1 unsaved paste'), prompts
+    assert q['title'] == 'Discard this paste?' and q['buttons'] == ['Cancel', 'Discard'], q
+    assert 'cannot be restored' in q['why'], q
+    assert in_bin(gallery) == [], 'a paste was never saved, so it is not kept'
     # Discarding was the answer; the leave question must not follow it.
     assert not page.locator('#leave-guard.visible').count()
     assert not (gallery.root / '.unsaved' / 'scratch-notes.md').exists()
@@ -2007,9 +2027,10 @@ def test_a_failed_delete_says_so_and_stays(gallery, page):
     msgs = []
     page.on('dialog', lambda d: (msgs.append(d.message), d.accept()))
     page.click('#delete-btn')
+    answer_question(page, 'delete')
     page.wait_for_timeout(500)
-    assert len(msgs) == 2, msgs                  # the confirm, then the failure
-    assert msgs[1].startswith('Delete failed') and 'disk on fire' in msgs[1], msgs
+    assert len(msgs) == 1, msgs                  # the failure
+    assert msgs[0].startswith('Delete failed') and 'disk on fire' in msgs[0], msgs
     assert page.locator('#detail-view').is_visible()
     assert (gallery.root / 'stuck.md').is_file()
 
@@ -2356,11 +2377,10 @@ def test_select_mode_acts_only_on_cards_you_can_see(gallery, page):
     wait_for_app(page)
     select(page, 'keep.md', 'drop.md')
     page.fill('#search', 'drop')
-    prompts = []
-    page.on('dialog', lambda d: (prompts.append(d.message), d.accept()))
     page.click('#delete-selected-btn')
+    q = answer_question(page, 'delete')
     page.wait_for_function("() => !document.body.innerText.includes('drop.md')", timeout=5000)
-    assert 'keep.md' not in prompts[0], prompts[0]
+    assert q['list'] == 'drop.md', q
     assert (gallery.root / 'keep.md').is_file()
 
 
@@ -3181,8 +3201,8 @@ def test_deleting_from_the_artifact_view_returns_to_where_the_grid_was(gallery, 
     scroll_to(page, 1500)
     open_card_in_view(page)
     page.wait_for_selector('#delete-btn:visible')
-    page.on('dialog', lambda d: d.accept())
     page.click('#delete-btn')
+    answer_question(page, 'delete')
     page.wait_for_selector('#homepage:not(.hidden)')
     assert abs(page.evaluate('window.scrollY') - 1500) < 2
 
@@ -3191,15 +3211,23 @@ def test_deleting_from_the_artifact_view_returns_to_where_the_grid_was(gallery, 
 
 def refuse_delete_of(gallery, monkeypatch, name, holders):
     """The server finds `name` held open by `holders`, as Windows reports it."""
-    real = pathlib.Path.unlink
+    real_unlink, real_replace = pathlib.Path.unlink, os.replace
 
-    def unlink(self, *a, **k):
-        if self.name == name:
+    def refuse(path):
+        if pathlib.Path(path).name == name:
             e = PermissionError(13, 'in use')
             e.winerror = 32
             raise e
-        return real(self, *a, **k)
+
+    def unlink(self, *a, **k):
+        refuse(self)
+        return real_unlink(self, *a, **k)
+
+    def replace(src, dst, *a, **k):
+        refuse(src)
+        return real_replace(src, dst, *a, **k)
     monkeypatch.setattr(pathlib.Path, 'unlink', unlink)
+    monkeypatch.setattr(os, 'replace', replace)
     monkeypatch.setattr(gallery.mod, 'programs_holding_file', lambda p: list(holders))
 
 
@@ -3223,12 +3251,13 @@ def test_a_refused_delete_says_what_holds_the_file_and_stays(gallery, page, monk
     page.wait_for_selector('#delete-btn:visible')
     seen = answer_dialogs(page)
     page.click('#delete-btn')
+    answer_question(page, 'delete')
     for _ in range(100):
-        if len(seen) >= 2:
+        if len(seen) >= 1:
             break
         page.wait_for_timeout(100)
-    assert len(seen) == 2, seen
-    assert seen[1] == ('Could not delete it.\n\n'
+    assert len(seen) == 1, seen
+    assert seen[0] == ('Could not delete it.\n\n'
                        'deck.docx is open in Microsoft Word. Close it there, then delete it again.')
     assert page.locator('#detail-view.visible').count(), 'still on the artifact it could not delete'
     assert (gallery.root / 'deck.docx').exists()
@@ -3243,9 +3272,10 @@ def test_deleting_several_reports_only_the_refused_one(gallery, page, monkeypatc
     select(page, 'a.md', 'b.md', 'c.md')
     seen = answer_dialogs(page)
     page.click('#delete-selected-btn')
+    answer_question(page, 'delete')
     page.wait_for_function("() => document.querySelectorAll('#grid .card').length === 1", timeout=10000)
     page.wait_for_timeout(300)
-    assert seen[1] == '2 deleted. 1 could not be:\n\nb.md is open in Excel. Close it there, then delete it again.'
+    assert seen[0] == '2 deleted. 1 could not be:\n\nb.md is open in Excel. Close it there, then delete it again.'
     assert shown_cards(page) == ['b.md']
 
 
@@ -3272,11 +3302,129 @@ def test_a_playing_video_lets_go_of_its_file_before_the_delete(gallery, page):
             return real(url, opts);
         };
     }""")
-    answer_dialogs(page)
     page.click('#delete-btn')
+    answer_question(page, 'delete')
     page.wait_for_selector('#homepage:not(.hidden)')
     assert page.evaluate('window.__heldAtDelete') == []
     assert not (gallery.root / 'teaser.mp4').exists()
+
+
+# ── Recycle Bin ───────────────────────────────────────────────────────
+
+def test_the_bin_link_appears_with_its_count_and_restores(gallery, page):
+    gallery.write('deck.md', '# Deck')
+    gallery.write('other.md', 'x')
+    make_collection(gallery, 'Kit', ['deck.md'], color='teal')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    assert page.locator('#bin-btn').is_hidden(), 'nothing in the bin, no link'
+    page.click('.collection-card:has-text("Kit")')
+    open_card(page, 'deck.md')
+    page.click('#delete-btn')
+    answer_question(page, 'delete')
+    page.wait_for_selector('#homepage:not(.hidden)')
+    page.click('#collection-bar .crumb-home')
+    btn = page.locator('#bin-btn')
+    btn.wait_for(state='visible')
+    assert btn.inner_text().replace('\n', ' ').split() == ['Recycle', 'Bin', '1']
+    assert btn.get_attribute('aria-label') == 'Recycle Bin, 1 artifact'
+    assert btn.locator('svg.recycle-icon use').count() == 3, 'the recycle mark by the name'
+    btn.click()
+    page.wait_for_selector('#bin-dialog.visible .bin-row')
+    row = page.locator('.bin-row')
+    assert row.locator('.bin-name').inner_text() == 'deck.md'
+    assert row.locator('.bin-when').inner_text().endswith(' · from Kit')
+    row.locator('button:text-is("Restore")').click()
+    page.wait_for_selector('#bin-note:text("Restored as")')
+    assert page.locator('#bin-note').inner_text() == 'Restored as deck (restored).md, in Kit.'
+    assert page.locator('.bin-empty-state').inner_text() == 'The Recycle Bin is empty.'
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#bin-dialog', state='hidden')
+    assert btn.is_hidden()
+    page.click('.collection-card:has-text("Kit")')
+    page.wait_for_selector('.card:has-text("deck (restored).md")')
+    assert (gallery.root / 'deck (restored).md').is_file()
+
+
+def test_deleting_for_good_and_emptying_ask_first(gallery, page):
+    for n in ('a.md', 'b.md', 'c.md'):
+        gallery.write(n, 'x')
+    gallery.post('/delete', {'files': ['a.md', 'b.md', 'c.md']})
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    page.click('#bin-btn')
+    page.wait_for_selector('.bin-row')
+    assert page.locator('#bin-summary').inner_text().startswith('3 artifacts, 3 B.')
+    page.locator('.bin-row:has-text("b.md") button:text-is("Delete")').click()
+    q = answer_question(page, 'cancel')
+    assert q['title'] == 'Delete for good?', q
+    assert q['why'] == 'b.md is removed from your computer. This cannot be undone.', q
+    assert in_bin(gallery) == ['a.md', 'b.md', 'c.md'], 'Cancel kept it'
+    page.locator('.bin-row:has-text("b.md") button:text-is("Delete")').click()
+    answer_question(page, 'delete')
+    page.wait_for_function("() => document.querySelectorAll('.bin-row').length === 2")
+    assert in_bin(gallery) == ['a.md', 'c.md']
+    page.click('#bin-empty')
+    q = answer_question(page, 'delete')
+    assert q['title'] == 'Empty the Recycle Bin?' and q['buttons'] == ['Cancel', 'Empty Recycle Bin'], q
+    assert q['why'] == '2 artifacts are removed from your computer. This cannot be undone.', q
+    page.wait_for_selector('.bin-empty-state')
+    assert page.locator('#bin-note').inner_text() == '2 artifacts deleted for good.'
+    assert in_bin(gallery) == [] and list((gallery.root / '.recycle-bin').iterdir()) == []
+    assert page.locator('#bin-empty').is_disabled()
+
+
+def test_the_question_holds_everything_until_it_is_answered(gallery, page):
+    gallery.write('keeper.md', '# hi')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    open_card(page, 'keeper.md')
+    page.click('#delete-btn')
+    page.wait_for_selector('#leave-guard.visible')
+    page.keyboard.press('Escape')                     # Cancel, and only that
+    page.wait_for_selector('#leave-guard', state='hidden')
+    assert page.locator('#detail-view.visible').count(), 'Escape answered the question; it did not leave'
+    assert (gallery.root / 'keeper.md').is_file()
+    page.click('#delete-btn')
+    page.wait_for_selector('#leave-guard.visible')
+    page.keyboard.press('Enter')                      # Delete has the focus, as in Windows
+    page.wait_for_selector('#homepage:not(.hidden)')
+    assert in_bin(gallery) == ['keeper.md']
+
+
+COUNT_LOOK = """n => { setBinCount(n);
+    const el = document.getElementById('bin-count'), cs = getComputedStyle(el);
+    const btn = getComputedStyle(document.getElementById('bin-btn'));
+    const rgb = c => { const x = document.createElement('canvas').getContext('2d');
+        x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const lum = ([r, g, b]) => [r, g, b].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const a = lum(rgb(cs.color)), b = lum(rgb(btn.backgroundColor));
+    return { cls: el.className, size: parseFloat(cs.fontSize), text: el.textContent,
+             contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; }"""
+
+
+@pytest.mark.parametrize('n,look,size', [
+    (1, '', 12), (9, '', 12), (10, 'warn', 12), (19, 'warn', 12), (20, 'alarm', 12),
+    (50, 'alarm', 12), (51, 'alarm', 13), (60, 'alarm', 22), (1000, 'alarm', 962),
+])
+def test_the_bin_count_gets_louder_as_the_bin_fills(gallery, page, n, look, size):
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    got = page.evaluate(COUNT_LOOK, n)
+    assert got['cls'].split() == ['bin-count'] + ([look] if look else []), got
+    assert got['size'] == size and got['text'] == str(n), got
+    assert got['contrast'] >= 4.5, f'count text {got["contrast"]:.2f}:1 on the button'
+
+
+def test_the_real_count_follows_the_bin(gallery, page):
+    for i in range(12):
+        gallery.write(f'f{i:02d}.md', 'x')
+    gallery.post('/delete', {'files': [f'f{i:02d}.md' for i in range(12)]})
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    assert page.locator('#bin-count').inner_text() == '12'
+    assert 'warn' in page.locator('#bin-count').get_attribute('class')
 
 
 def test_leaving_a_collection_returns_to_where_the_homepage_was(gallery, page):
