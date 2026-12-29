@@ -217,10 +217,18 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
+      - name: Copies under the names used before v2.14.0
+        # Shared pages link to releases/latest/download/ClaudeGallery-Setup.exe
+        # and ClaudeGallery.pkg. Drop this once none do.
+        run: |
+          cp windows-installer/Gallery-Setup.exe windows-installer/ClaudeGallery-Setup.exe
+          cp mac-installer/Gallery.pkg mac-installer/ClaudeGallery.pkg
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             windows-installer/Gallery-Setup.exe
-            mac-installer/Gallery*.pkg
+            mac-installer/Gallery.pkg
+            windows-installer/ClaudeGallery-Setup.exe
+            mac-installer/ClaudeGallery.pkg
           generate_release_notes: true

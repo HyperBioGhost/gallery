@@ -54,7 +54,7 @@ jobs:
         # One step: a server started in one step does not outlive it.
         run: |
           set -x
-          sudo installer -pkg old/*.pkg -target /
+          sudo installer -pkg "$(ls old/*.pkg | head -1)" -target /
           if ! curl -sf http://127.0.0.1:7477/version; then
             # Older installers could not start it; start it the way the
             # Desktop shortcut does, detached so it is still there to replace.
