@@ -123,8 +123,8 @@ FOLDER_EVENT = '__folder__'           # something in the artifacts folder change
 SERVER_NOTE = None                    # set when the server had to take another port
 HISTORY_KEEP = 10            # snapshots retained per file
 UPDATE_CACHE_TTL = 6 * 3600  # don't re-ask GitHub more often than this
-RELEASES_API = 'https://api.github.com/repos/HyperBioGhost/claude-gallery/releases/latest'
-RELEASES_PAGE = 'https://github.com/HyperBioGhost/claude-gallery/releases/latest'
+RELEASES_API = 'https://api.github.com/repos/HyperBioGhost/gallery/releases/latest'
+RELEASES_PAGE = 'https://github.com/HyperBioGhost/gallery/releases/latest'
 
 _clients: list[queue.Queue] = []
 _clients_lock = threading.Lock()

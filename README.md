@@ -48,12 +48,12 @@ You can edit everything except images, video, audio and `.srt`. Any other file g
 Gallery does not support OneDrive folders. If your Documents folder is in OneDrive, the installer tells you.
 
 ### Windows
-1. Download `Gallery-Setup.exe` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it.
+1. Download `Gallery-Setup.exe` from [Releases](https://github.com/HyperBioGhost/gallery/releases/latest) and open it.
 2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The installer is not signed.
 3. Follow the installer.
 
 ### Mac
-1. Download `Gallery.pkg` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it. macOS blocks it, because it is not signed by Apple.
+1. Download `Gallery.pkg` from [Releases](https://github.com/HyperBioGhost/gallery/releases/latest) and open it. macOS blocks it, because it is not signed by Apple.
 2. Go to **System Settings → Privacy & Security**, find "Gallery.pkg was blocked" and click **Open Anyway**.
 3. Follow the installer.
 
@@ -67,7 +67,7 @@ Double-click **Gallery Server Starter** on your Desktop, or go to **http://local
 | Your AI | What to do |
 |---|---|
 | **Claude Code** | Nothing. The installer sets it up. |
-| **Codex, Kiro, Cursor and other agents** | Copy [the gallery instructions](https://github.com/HyperBioGhost/claude-gallery/blob/main/src/claude-instructions.md) into your agent's standing instructions: `AGENTS.md` in your project for Codex, a new `.md` file in `.kiro/steering` for Kiro, **Settings → Rules → User Rules** for Cursor. |
+| **Codex, Kiro, Cursor and other agents** | Copy [the gallery instructions](https://github.com/HyperBioGhost/gallery/blob/main/src/claude-instructions.md) into your agent's standing instructions: `AGENTS.md` in your project for Codex, a new `.md` file in `.kiro/steering` for Kiro, **Settings → Rules → User Rules** for Cursor. |
 | **A chatbot in your browser** | Copy its output and paste it into Gallery. |
 
 To test it, ask your AI to make a small web page. To file something straight away, name the collection when you ask: "make the deck and put it in the Holiday launch collection".
@@ -76,7 +76,7 @@ To test it, ask your AI to make a small web page. To file something straight awa
 
 When a new version is out, a **"vX.Y.Z available"** button appears at the top of the page. Click it, then download and run the installer as you did the first time. Your artifacts, collections and pins stay as they are.
 
-If you copied the gallery instructions into another agent, replace them with [the latest](https://github.com/HyperBioGhost/claude-gallery/blob/main/src/claude-instructions.md).
+If you copied the gallery instructions into another agent, replace them with [the latest](https://github.com/HyperBioGhost/gallery/blob/main/src/claude-instructions.md).
 
 ## Uninstall
 
@@ -107,6 +107,6 @@ If you copied the gallery instructions into another agent, delete them there too
 
 **Privacy:** only your computer can open Gallery, and it never uploads your artifacts. It goes online to load the libraries its page uses and to check for a new version. To turn the check off on Windows, run `setx CLAUDE_GALLERY_NO_UPDATE_CHECK 1` in PowerShell and restart your computer. On a Mac, run `launchctl setenv CLAUDE_GALLERY_NO_UPDATE_CHECK 1`, then `launchctl kickstart -k gui/$(id -u)/com.claude-gallery.server` in Terminal; repeat after restarting the Mac.
 
-**Report a problem** on the [Issues page](https://github.com/HyperBioGhost/claude-gallery/issues) and attach the log.
+**Report a problem** on the [Issues page](https://github.com/HyperBioGhost/gallery/issues) and attach the log.
 
 [//]: # (そうしろと囁くのよ、私のゴーストが)

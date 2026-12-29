@@ -8,7 +8,7 @@
   #define AppVersion "0.0.0-dev"
 #endif
 #define AppPublisher "Gallery"
-#define AppURL "https://github.com/HyperBioGhost/claude-gallery"
+#define AppURL "https://github.com/HyperBioGhost/gallery"
 #define AppExeName "claude-gallery-server.exe"
 #define ServicePort "7477"
 
