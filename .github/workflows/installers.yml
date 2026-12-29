@@ -41,7 +41,7 @@ jobs:
       - name: Download the latest published release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern ClaudeGallery.pkg --dir old
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.pkg' --dir old
 
       - name: The person's own CLAUDE.md, with an outdated gallery block
         run: |
@@ -54,7 +54,7 @@ jobs:
         # One step: a server started in one step does not outlive it.
         run: |
           set -x
-          sudo installer -pkg old/ClaudeGallery.pkg -target /
+          sudo installer -pkg old/*.pkg -target /
           if ! curl -sf http://127.0.0.1:7477/version; then
             # Older installers could not start it; start it the way the
             # Desktop shortcut does, detached so it is still there to replace.
@@ -66,7 +66,7 @@ jobs:
           echo "running before the upgrade: $OLD"
           if echo "$OLD" | grep -q "\"$NEW_VERSION\""; then echo "the old server is already new?"; exit 1; fi
 
-          sudo installer -pkg build/mac/dist/ClaudeGallery.pkg -target /
+          sudo installer -pkg build/mac/dist/Gallery.pkg -target /
 
           NOW=''
           for i in $(seq 60); do

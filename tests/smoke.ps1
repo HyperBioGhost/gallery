@@ -1,4 +1,4 @@
-# Claude Gallery - Windows Smoke Tests
+# Gallery - Windows Smoke Tests
 # Run after installation to verify the server is working correctly.
 # Usage: powershell -ExecutionPolicy Bypass -File tests\smoke.ps1
 # Exit code 0 = all tests passed, 1 = one or more failed.
@@ -22,7 +22,7 @@ function Fail($name, $reason) {
 }
 
 Write-Host ""
-Write-Host "Claude Gallery Smoke Tests" -ForegroundColor Cyan
+Write-Host "Gallery Smoke Tests" -ForegroundColor Cyan
 Write-Host "==========================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -47,10 +47,10 @@ Write-Host ""
 # ── 2. GET / returns 200 and contains expected content ────────────────
 try {
     $r = Invoke-WebRequest -Uri $base -UseBasicParsing -TimeoutSec 5
-    if ($r.StatusCode -eq 200 -and $r.Content -match "Claude Gallery") {
+    if ($r.StatusCode -eq 200 -and $r.Content -match "<title>Gallery</title>") {
         Pass "GET / returns 200 with gallery HTML"
     } else {
-        Fail "GET / returns 200 with gallery HTML" "status=$($r.StatusCode), body missing 'Claude Gallery'"
+        Fail "GET / returns 200 with gallery HTML" "status=$($r.StatusCode), body missing the Gallery title"
     }
 } catch { Fail "GET / returns 200 with gallery HTML" $_.Exception.Message }
 

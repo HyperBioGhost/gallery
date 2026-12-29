@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Gallery postinstall. Runs as root after every install, upgrades too.
+# Gallery postinstall. Runs as root after every install, upgrades too.
 #
 # The installer runs this as root, so nothing here may assume $HOME or $USER
 # are the person's: they are worked out from who is logged in, and every file
@@ -12,7 +12,7 @@ set -uo pipefail
 
 LOG=/tmp/claude-gallery-install.log
 exec >>"$LOG" 2>&1
-echo "=== Claude Gallery postinstall $(date) ==="
+echo "=== Gallery postinstall $(date) ==="
 
 LABEL=com.claude-gallery.server
 PLIST=/Library/LaunchAgents/$LABEL.plist

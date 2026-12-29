@@ -17,5 +17,5 @@ Register-ScheduledTask `
     -Action $action `
     -Trigger $trigger `
     -Settings $settings `
-    -Description 'Claude Gallery local artifact server - starts on login' `
+    -Description 'Gallery local artifact server - starts on login' `
     -Force | Out-Null

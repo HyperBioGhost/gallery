@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Gallery — macOS Smoke Tests
+# Gallery — macOS Smoke Tests
 # Run after installation to verify the server is working correctly.
 # Usage: bash tests/smoke.sh
 # Exit code 0 = all tests passed, 1 = one or more failed.
@@ -19,7 +19,7 @@ pass() { echo -e "  ${GREEN}PASS${NC}  $1"; ((PASSED++)); }
 fail() { echo -e "  ${RED}FAIL${NC}  $1 — $2"; ((FAILED++)); }
 
 echo ""
-echo -e "${CYAN}Claude Gallery Smoke Tests${NC}"
+echo -e "${CYAN}Gallery Smoke Tests${NC}"
 echo -e "${CYAN}==========================${NC}"
 echo ""
 
@@ -43,7 +43,7 @@ echo ""
 # ── 2. GET / returns 200 and contains expected content ────────────────
 body=$(curl -sf --max-time 5 "$BASE" 2>/dev/null)
 code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$BASE")
-if [ "$code" = "200" ] && echo "$body" | grep -q "Claude Gallery"; then
+if [ "$code" = "200" ] && echo "$body" | grep -q "<title>Gallery</title>"; then
     pass "GET / returns 200 with gallery HTML"
 else
     fail "GET / returns 200 with gallery HTML" "status=$code"

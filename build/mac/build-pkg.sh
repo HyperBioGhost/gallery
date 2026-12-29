@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build Claude Gallery .pkg for macOS
+# Build Gallery .pkg for macOS
 # Run from repo root: bash build/mac/build-pkg.sh
 # Requires: pyinstaller, pkgbuild, productbuild (Xcode CLI tools)
 
 set -euo pipefail
 
-APP_NAME="ClaudeGallery"
+APP_NAME="Gallery"
 # Supplied by CI from the git tag; the fallback marks a non-release build.
 VERSION="${VERSION:-0.0.0-dev}"
 BUNDLE_ID="com.claude-gallery.server"

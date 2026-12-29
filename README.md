@@ -48,13 +48,13 @@ You can edit everything except images, video, audio and `.srt`. Any other file g
 Gallery does not support OneDrive folders. If your Documents folder is in OneDrive, the installer tells you.
 
 ### Windows
-1. Download `ClaudeGallery-Setup.exe` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it.
+1. Download `Gallery-Setup.exe` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it.
 2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The installer is not signed.
 3. Follow the installer.
 
 ### Mac
-1. Download `ClaudeGallery.pkg` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it. macOS blocks it, because it is not signed by Apple.
-2. Go to **System Settings → Privacy & Security**, find "ClaudeGallery was blocked" and click **Open Anyway**.
+1. Download `Gallery.pkg` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it. macOS blocks it, because it is not signed by Apple.
+2. Go to **System Settings → Privacy & Security**, find "Gallery.pkg was blocked" and click **Open Anyway**.
 3. Follow the installer.
 
 If **Open Anyway** is missing, type `sudo xattr -r -d com.apple.quarantine ` in Terminal (keep the space at the end), drag the `.pkg` into the window and press Enter. Then open the `.pkg` again.
@@ -82,7 +82,7 @@ If you copied the gallery instructions into another agent, replace them with [th
 
 Your artifacts stay on your computer until you delete their folder.
 
-**Windows:** Settings → Apps → Claude Gallery → Uninstall.
+**Windows:** Settings → Apps → Gallery → Uninstall.
 
 **Mac:** run these in Terminal:
 

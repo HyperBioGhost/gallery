@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Write the Claude Gallery instructions into a CLAUDE.md.
+# Write the Gallery instructions into a CLAUDE.md.
 #   update-instructions.sh <CLAUDE.md> <claude-instructions.md>
 #
 # The block between the gallery markers is replaced where it sits, so the

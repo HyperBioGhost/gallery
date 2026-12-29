@@ -1,13 +1,13 @@
-; Claude Gallery — Windows Installer
+; Gallery — Windows Installer
 ; Requires Inno Setup 6+ (https://jrsoftware.org/isinfo.php)
 
-#define AppName "Claude Gallery"
+#define AppName "Gallery"
 ; AppVersion comes from CI as /DAppVersion=<tag>. The fallback marks a
 ; build that did not come from the release pipeline.
 #ifndef AppVersion
   #define AppVersion "0.0.0-dev"
 #endif
-#define AppPublisher "Claude Gallery"
+#define AppPublisher "Gallery"
 #define AppURL "https://github.com/HyperBioGhost/claude-gallery"
 #define AppExeName "claude-gallery-server.exe"
 #define ServicePort "7477"
@@ -22,7 +22,7 @@ DefaultDirName={localappdata}\ClaudeGallery
 DefaultGroupName={#AppName}
 AllowNoIcons=yes
 OutputDir=dist
-OutputBaseFilename=ClaudeGallery-Setup
+OutputBaseFilename=Gallery-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -36,7 +36,7 @@ SetupIconFile=..\..\assets\icon.ico
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-FinishedHeadingLabel=Claude Gallery is successfully installed.
+FinishedHeadingLabel=Gallery is successfully installed.
 FinishedLabel=Claude Code is set up to send its artifacts here. Other AI tools can too; the README shows how.%nOpen the gallery any time at http://localhost:7477.
 
 [Files]
@@ -53,11 +53,11 @@ Source: "..\..\src\start-gallery.bat"; DestDir: "{app}";                  Flags:
 Name: "{userdocs}\ClaudeGallery\artifacts"
 
 [Icons]
-Name: "{userdesktop}\Gallery Server Starter"; Filename: "{app}\start-gallery.bat"; IconFilename: "{app}\{#AppExeName}"; Comment: "Start Claude Gallery server and open in browser"
-Name: "{userstartmenu}\Gallery Server Starter"; Filename: "{app}\start-gallery.bat"; IconFilename: "{app}\{#AppExeName}"; Comment: "Start Claude Gallery server and open in browser"
+Name: "{userdesktop}\Gallery Server Starter"; Filename: "{app}\start-gallery.bat"; IconFilename: "{app}\{#AppExeName}"; Comment: "Start Gallery server and open in browser"
+Name: "{userstartmenu}\Gallery Server Starter"; Filename: "{app}\start-gallery.bat"; IconFilename: "{app}\{#AppExeName}"; Comment: "Start Gallery server and open in browser"
 
 [Tasks]
-Name: "startupentry"; Description: "Start Claude Gallery automatically when Windows starts"; GroupDescription: "Startup:"
+Name: "startupentry"; Description: "Start Gallery automatically when Windows starts"; GroupDescription: "Startup:"
 
 [Run]
 ; skipifsilent: CI runs /VERYSILENT and handles these steps manually.

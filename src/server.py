@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Claude Gallery Server — push model via SSE
+Gallery Server — push model via SSE
 Port 7477. Zero polling — browser only updates when /notify is called.
 
 Artifact ordering is tracked in artifacts.json (insertion order, newest first).
@@ -2252,7 +2252,7 @@ def serve() -> int:
     setup_logging()
     # Version and root go in the log first: when someone reports a problem,
     # these are the two facts needed before anything else can be diagnosed.
-    log.info('--- Claude Gallery %s starting (python %s on %s) ---',
+    log.info('--- Gallery %s starting (python %s on %s) ---',
              DISPLAY_VERSION, sys.version.split()[0], sys.platform)
     log.info('artifacts root: %s', ROOT)
     if in_onedrive(ROOT):
@@ -2263,7 +2263,7 @@ def serve() -> int:
         srv, SERVER_NOTE = open_server(Handler)
     except AlreadyRunning as e:
         log.info('%s; not starting a second one', e)
-        say(f'Claude Gallery is already running at http://localhost:{e.port}')
+        say(f'Gallery is already running at http://localhost:{e.port}')
         return 0
     except OSError as e:
         log.error('could not start: %s', e)
@@ -2277,7 +2277,7 @@ def serve() -> int:
     watch = FolderWatch(ROOT).start()
     threading.Thread(target=heartbeat, daemon=True).start()
     log.info('listening on 127.0.0.1:%d', port)
-    say(f'Claude Gallery {DISPLAY_VERSION} -> http://localhost:{port}' + (f'  ({SERVER_NOTE})' if SERVER_NOTE else ''))
+    say(f'Gallery {DISPLAY_VERSION} -> http://localhost:{port}' + (f'  ({SERVER_NOTE})' if SERVER_NOTE else ''))
     try:
         with srv:
             srv.serve_forever()

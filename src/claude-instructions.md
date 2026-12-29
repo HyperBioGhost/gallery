@@ -1,4 +1,4 @@
-# Claude Gallery
+# Gallery
 
 A local artifact viewer is running on this computer. Open it with the Gallery Server Starter shortcut; do NOT open a browser tab yourself.
 
@@ -8,7 +8,7 @@ When you generate any viewable output - HTML, SVG, images, charts, code, data fi
 - **Mac**: `~/ClaudeGallery/artifacts/<filename>`
 - **Windows**: `~/Documents/ClaudeGallery/artifacts/<filename>`
 
-Create the folder if it does not exist. That is all: the gallery watches the folder and shows the file within a second. Then tell the user: "Sent to Claude Gallery."
+Create the folder if it does not exist. That is all: the gallery watches the folder and shows the file within a second. Then tell the user: "Sent to Gallery."
 
 ## Filing into a collection
 Only when the user asks for an artifact to go in a collection, save it as above, then run:

@@ -1,4 +1,4 @@
-# Puts the Claude Gallery instructions into the user's Claude Code CLAUDE.md.
+# Puts the Gallery instructions into the user's Claude Code CLAUDE.md.
 #
 # Runs on every install, upgrades included: the block between the gallery
 # markers is replaced, so an upgrade carries new rules. Everything else in the
@@ -39,4 +39,4 @@ if ([regex]::IsMatch($existing, $pattern)) {
 
 # UTF-8 without a byte-order mark, which Windows PowerShell 5.1 would add.
 [IO.File]::WriteAllText($ClaudeMd, $text, (New-Object Text.UTF8Encoding($false)))
-Write-Host "Claude Gallery instructions written to $ClaudeMd"
+Write-Host "Gallery instructions written to $ClaudeMd"

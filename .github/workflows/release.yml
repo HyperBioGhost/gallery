@@ -45,7 +45,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: build/windows/dist/ClaudeGallery-Setup.exe
+          path: build/windows/dist/Gallery-Setup.exe
 
 
   # ── Build macOS pkg ─────────────────────────────────────────────────
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer
-          path: build/mac/dist/ClaudeGallery*.pkg
+          path: build/mac/dist/Gallery*.pkg
 
 
   # ── Smoke test Windows ──────────────────────────────────────────────
@@ -186,7 +186,7 @@ jobs:
           mkdir -p "$HOME/.claude"
           CLAUDE_MD="$HOME/.claude/CLAUDE.md"
           if ! grep -q "claude-gallery-start" "$CLAUDE_MD" 2>/dev/null; then
-            printf '\n<!-- claude-gallery-start -->\n# Claude Gallery\nA local artifact viewer is running at http://localhost:7477.\n<!-- claude-gallery-end -->\n' >> "$CLAUDE_MD"
+            printf '\n<!-- claude-gallery-start -->\n# Gallery\nA local artifact viewer is running at http://localhost:7477.\n<!-- claude-gallery-end -->\n' >> "$CLAUDE_MD"
           fi
 
       - name: Start server
@@ -221,6 +221,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            windows-installer/ClaudeGallery-Setup.exe
-            mac-installer/ClaudeGallery*.pkg
+            windows-installer/Gallery-Setup.exe
+            mac-installer/Gallery*.pkg
           generate_release_notes: true
