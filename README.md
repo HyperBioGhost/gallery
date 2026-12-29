@@ -2,106 +2,89 @@
 
 ![The gallery open in Chrome at localhost:7477: a pinned dashboard and collection above a line, then collections, a video, a CSV table, JSON, Markdown and Python cards](assets/gallery-demo.png)
 
-**Gallery is where you review and manage what your AI makes.** Every web page, chart, document, data file, image and video your AI tools produce appears in one place, in your browser, the moment it is saved. Each card is the actual file on your computer: open it to read it, edit it, export it or file it away. Think of it as File Explorer or Finder, built for AI-generated artifacts.
+**Gallery is File Explorer or Finder, but for AI-generated artifacts.** Review and manage everything your AI makes in one place.
 
-In this README those files are called **artifacts**. The gallery is a web page on your own computer, usually at **http://localhost:7477**. That address only works on your computer; nobody else can open it.
-
-## Supported file types
-
-| Kind | File types | On the card | When opened |
-|---|---|---|---|
-| Web pages and vector images | `.html` `.htm` `.svg` | A picture of the page | Shown as it renders; editable with a live preview |
-| Images | `.png` `.jpg` `.jpeg` `.gif` `.webp` | The image | Shown in full |
-| Video | `.mp4` `.m4v` `.webm` `.mov` `.mkv` | A frame from the video | Player with seeking |
-| Audio | `.mp3` `.wav` `.m4a` `.aac` `.ogg` `.flac` | The type | Player |
-| Documents | `.md` | The heading and first paragraph | Rendered, side by side with the source; editable |
-| Data | `.json` `.csv` | The opening, laid out | JSON formatted, CSV as a table; editable |
-| Code and config | `.py` `.js` `.ts` `.css` `.xml` `.yaml` `.yml` | The first lines, coloured | Coloured code; editable |
-| Diagrams | `.mermaid` `.mmd` | The first lines | Drawn as a diagram; editable |
-| Text | `.txt` `.srt` | The first lines | Plain text; editable |
-
-Any other file in the artifacts folder still gets a card, with its type shown.
+Every web page, chart, document, data file, image and video your AI generates is an **artifact**. Your AI saves them in one folder on your computer. You open, review, edit and delete them in Gallery.
 
 ## Features
 
-**Getting artifacts in**
-- **Your AI saves them.** The gallery watches its folder, so anything saved there appears within a second. Claude Code is set up by the installer, and other AI agents can be set up in one step (see [Connect your AI](#connect-your-ai)).
-- **Paste anywhere.** Click the gallery and press **Ctrl+V** (**Cmd+V** on a Mac) to paste text, code, a web page or a copied file straight from a chat. The gallery recognises what you pasted and opens it. It stays unsaved until you choose **Save to gallery**, and the gallery asks before you leave without saving.
-- **Drag and drop** files onto the page, or use **Import files** in the gear menu at the top right.
-- **Link large files instead of copying them.** Paste the path of a video or image (for example `D:\Renders\cut-03.mp4`) and the gallery shows it from where it is.
+**Add artifacts**
+- **Automatic:** anything your AI saves to the artifacts folder appears within a second. See [Connect your AI](#connect-your-ai).
+- **Paste** text, code, a web page or a file with **Ctrl+V** (**Cmd+V** on a Mac), then choose **Save to gallery**.
+- **Drag and drop** files onto the page.
+- **Link a large video or image** by pasting its path, for example `D:\Renders\cut-03.mp4`. The file stays where it is.
 
-**Finding and organising**
-- The header stays at the top while you scroll: the search in the middle, **Group by** and the gear menu on the right.
-- **Search** by name, and **filter** with one click on the tags under the search: Page, Text, Table, Picture, Video, Audio, or **Collections** to see only the collections.
-- **Group by** file type or date, and fold each group.
-- **Collections** gather related artifacts under one card, showing a few of the artifacts inside. Open a collection to see only its artifacts. While you look at an artifact, the folder button at the top right adds it to a collection, or moves it to another one.
-- **Pins** keep chosen artifacts and collections at the top, above a dividing line.
-- **Bulk action**, in the gear menu, acts on several artifacts at once: click the cards to tick them, then add them to a collection, pin them or delete them. Press Esc or Cancel to leave it.
+**Find and organise**
+- **Search** by name, filter by kind with the tags, or **group by** file type or date.
+- **Collections** keep related artifacts together under one card.
+- **Pins** keep what you choose at the top.
 
-**Reviewing and editing**
-- **Edit** Markdown, HTML, code and data in the gallery, with a live preview beside the text. Each save keeps the previous version, and the last 10 can be undone.
-- **Preview** shows only the rendered side of a document, centred for reading.
-- **View as** shows a file as a different type, for example a `.txt` that is really Markdown.
-- **Export** downloads the file as it is. Markdown can also be saved as HTML, Word or PDF; HTML as PDF or a PNG screenshot; diagrams as SVG or PNG.
-- **Open in tab** opens the artifact on its own, and the trash button deletes the one you are looking at.
-- **Recycle Bin**, in the gear menu, keeps what you delete until you empty it. Restore puts an artifact back, with "(restored)" added to its name and in the collection it came from. Delete or Empty Recycle Bin removes it from your computer for good. The count beside Recycle Bin turns orange at 10, red at 20, and keeps growing past 50.
-- If Windows will not let go of a file, for example because it is open in Word, the gallery says which program has it.
-- **Back** returns to the same place in the grid you left.
+**Review and edit**
+- **Edit** with a live preview. You can undo the last 10 saves.
+- **Export** Markdown to HTML, Word or PDF, web pages to PDF or PNG, and diagrams to SVG or PNG.
+
+**The gear menu**
+- **Import files** from your computer.
+- **Recycle Bin** keeps deleted artifacts until you restore them or empty it.
+- **Bulk action** pins, deletes or adds several artifacts to a collection at once.
+
+## Supported file types
+
+| Kind | File types |
+|---|---|
+| Web pages | `.html` `.htm` |
+| Documents and text | `.md` `.txt` `.srt` |
+| Data | `.csv` `.json` |
+| Code and config | `.py` `.js` `.ts` `.css` `.xml` `.yaml` `.yml` |
+| Diagrams | `.svg` `.mermaid` `.mmd` |
+| Images | `.png` `.jpg` `.jpeg` `.gif` `.webp` |
+| Video | `.mp4` `.m4v` `.webm` `.mov` `.mkv` |
+| Audio | `.mp3` `.wav` `.m4a` `.aac` `.ogg` `.flac` |
+
+You can edit everything except images, video, audio and `.srt`. Any other file gets a card showing its type.
 
 ## Install
 
+Gallery does not support OneDrive folders. If your Documents folder is in OneDrive, the installer tells you.
+
 ### Windows
 1. Download `ClaudeGallery-Setup.exe` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it.
-2. Windows may show "Windows protected your PC", because the installer is not signed. Click **More info**, then **Run anyway**. On a laptop your company manages, check with your IT team if it is blocked.
-3. Click **Next** through the installer and **Finish**.
+2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The installer is not signed.
+3. Follow the installer.
 
 ### Mac
-Download `ClaudeGallery.pkg` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest). macOS blocks it at first because it is not signed by Apple. To open it anyway, use one of these:
+1. Download `ClaudeGallery.pkg` from [Releases](https://github.com/HyperBioGhost/claude-gallery/releases/latest) and open it. macOS blocks it, because it is not signed by Apple.
+2. Go to **System Settings → Privacy & Security**, find "ClaudeGallery was blocked" and click **Open Anyway**.
+3. Follow the installer.
 
-**Option A:** right-click (or Control-click) the `.pkg` file and choose **Open**. In the dialog that appears, click **Open**.
+If **Open Anyway** is missing, type `sudo xattr -r -d com.apple.quarantine ` in Terminal (keep the space at the end), drag the `.pkg` into the window and press Enter. Then open the `.pkg` again.
 
-**Option B:** if the dialog has no **Open** button, go to **System Settings → Privacy & Security**, scroll down to "ClaudeGallery was blocked" and click **Open Anyway**.
+### Open it
+Double-click **Gallery Server Starter** on your Desktop, or go to **http://localhost:7477**. Gallery starts with your computer. If another program uses that address, the shortcut still opens the right one.
 
-**Option C** (Terminal): type `sudo xattr -r -d com.apple.quarantine ` (with the space at the end), drag the `.pkg` into the Terminal window and press Enter. Type your Mac password when asked; it does not show as you type. Then double-click the `.pkg`.
+## Connect your AI
 
-**OneDrive:** Gallery does not support OneDrive folders, and using one may cause unexpected issues. If your Documents folder is inside OneDrive, the installer says so; the gallery page says so too whenever its folder is inside OneDrive.
-
-### Check it worked
-Double-click **Gallery Server Starter** on your Desktop (on Windows it is also in the Start menu). It opens the gallery, starting it first if needed. The gallery runs in the background and starts with your computer, usually at **http://localhost:7477**.
-
-If another program on your computer already uses that address, the gallery takes the next free one (7478, 7479 and so on) and says so at the top of its page. The Gallery Server Starter shortcut always opens the right address.
-
-### Connect your AI
-
-The gallery watches its artifacts folder: **anything saved there appears within a second**, whichever program saved it. Copying files in with File Explorer or Finder works too.
-
-| Your AI | How its artifacts reach the gallery |
+| Your AI | What to do |
 |---|---|
-| **Claude Code** | Set up by the installer, on Windows and Mac. Claude saves each artifact into the artifacts folder. This works even if you install Claude Code after the gallery. |
-| **Another AI agent** (Codex, Kiro, Cursor and similar) | Tell it to save its artifacts into the artifacts folder. For it to do so every time, and to file into collections when you ask, open [the gallery instructions](https://github.com/HyperBioGhost/claude-gallery/blob/main/src/claude-instructions.md), copy all of it, and paste it into the place your agent reads standing instructions from. Common ones: for Codex, a file named `AGENTS.md` in your project folder; for Kiro, a new `.md` file in your project's `.kiro/steering` folder; for Cursor, **Settings → Rules → User Rules**. |
-| **A chat AI** that cannot save files (for example a chatbot in your browser) | Copy its output and paste it into the gallery with **Ctrl+V** (**Cmd+V** on a Mac), or drag files onto the page. |
+| **Claude Code** | Nothing. The installer sets it up. |
+| **Codex, Kiro, Cursor and other agents** | Copy [the gallery instructions](https://github.com/HyperBioGhost/claude-gallery/blob/main/src/claude-instructions.md) into your agent's standing instructions: `AGENTS.md` in your project for Codex, a new `.md` file in `.kiro/steering` for Kiro, **Settings → Rules → User Rules** for Cursor. |
+| **A chatbot in your browser** | Copy its output and paste it into Gallery. |
 
-The artifacts folder is `Documents\ClaudeGallery\artifacts` on Windows, and `ClaudeGallery/artifacts` in your home folder on a Mac. To check it works, ask your AI to make a small web page. It should appear in the gallery within a few seconds.
-
-To have an artifact go straight into a collection, say so when you ask for it, for example "make the deck and put it in the Category Playbook collection". An AI with the gallery instructions saves the file and runs the gallery's `notify` command with the collection's name; the gallery creates the collection if it does not exist yet. Otherwise new artifacts land on the gallery's front page.
+To test it, ask your AI to make a small web page. To file something straight away, name the collection when you ask: "make the deck and put it in the Holiday launch collection".
 
 ## Update
 
-When a newer version is out, a **"vX.Y.Z available"** button appears at the top of the gallery page, beside **Group by**. The gallery checks each time the page opens; a new release can take up to six hours to show.
+When a new version is out, a **"vX.Y.Z available"** button appears at the top of the page. Click it, then download and run the installer as you did the first time. Your artifacts, collections and pins stay as they are.
 
-1. Click it. It opens the release page.
-2. Download the installer for your computer and run it, as you did to install. It stops the running gallery, replaces it and starts the new version. It also brings the gallery's instructions for Claude Code up to date, leaving the rest of your instructions as they were.
-3. Refresh the gallery page. The version number, at the bottom of the gear menu, now shows the new version.
-
-Your artifacts, collections and pins stay as they are. They live in the artifacts folder, which installing never touches: `Documents\ClaudeGallery\artifacts` on Windows, and `ClaudeGallery/artifacts` in your home folder on a Mac.
-
-If you pasted the gallery instructions into another AI agent, paste the latest version of [the instructions](https://github.com/HyperBioGhost/claude-gallery/blob/main/src/claude-instructions.md) over the old ones after updating.
+If you copied the gallery instructions into another agent, replace them with [the latest](https://github.com/HyperBioGhost/claude-gallery/blob/main/src/claude-instructions.md).
 
 ## Uninstall
 
-**Windows:** Settings → Apps → Claude Gallery → Uninstall. This also removes the gallery's instructions from your `CLAUDE.md`. Your artifacts stay in `Documents\ClaudeGallery\artifacts` until you delete the folder.
+Your artifacts stay on your computer until you delete their folder.
 
-**Mac:** in Terminal, run these four commands. The first stops the gallery; the others remove what the installer put on your Mac and ask for your password.
+**Windows:** Settings → Apps → Claude Gallery → Uninstall.
+
+**Mac:** run these in Terminal:
 
 ```bash
 launchctl bootout gui/$(id -u)/com.claude-gallery.server
@@ -110,18 +93,20 @@ sudo rm -r /Library/ClaudeGallery
 sudo pkgutil --forget com.claude-gallery.server
 ```
 
-Then open your `CLAUDE.md` (see below) and delete everything from `<!-- claude-gallery-start -->` to `<!-- claude-gallery-end -->`. Your artifacts stay in `ClaudeGallery/artifacts` in your home folder until you delete the folder.
+Then run `open -e ~/.claude/CLAUDE.md` and delete everything from `<!-- claude-gallery-start -->` to `<!-- claude-gallery-end -->`.
 
-If you pasted the gallery instructions into another AI agent, delete them from there too.
+If you copied the gallery instructions into another agent, delete them there too.
 
-## More details
+## Files and privacy
 
-**About CLAUDE.md.** Claude Code reads standing instructions from a file named `CLAUDE.md`, in a folder named `.claude` in your home folder: `C:\Users\<your name>\.claude\CLAUDE.md` on Windows, `~/.claude/CLAUDE.md` on a Mac (`~` means your home folder). The installer adds the gallery's instructions there, between the lines `<!-- claude-gallery-start -->` and `<!-- claude-gallery-end -->`, and leaves the rest of the file alone. The `.claude` folder is hidden: on a Mac, press **Cmd+Shift+G** in Finder and type `~/.claude`; on Windows, paste `%USERPROFILE%\.claude` into the File Explorer address bar.
+| | Windows | Mac |
+|---|---|---|
+| Artifacts | `Documents\ClaudeGallery\artifacts` | `~/ClaudeGallery/artifacts` |
+| Log | `Documents\ClaudeGallery\gallery.log` | `~/ClaudeGallery/gallery.log` |
+| Claude Code instructions | `%USERPROFILE%\.claude\CLAUDE.md` | `~/.claude/CLAUDE.md` |
 
-**Privacy.** The gallery only accepts connections from your own computer, and only the gallery page itself can change artifacts: other websites open in your browser cannot. Checking for a new version is the only request it makes to the internet. To turn that off, set `CLAUDE_GALLERY_NO_UPDATE_CHECK` to `1` and restart the gallery: on Windows run `setx CLAUDE_GALLERY_NO_UPDATE_CHECK 1` in PowerShell, on a Mac run `launchctl setenv CLAUDE_GALLERY_NO_UPDATE_CHECK 1` in Terminal.
+**Privacy:** only your computer can open Gallery, and it never uploads your artifacts. It goes online to load the libraries its page uses and to check for a new version. To turn the check off on Windows, run `setx CLAUDE_GALLERY_NO_UPDATE_CHECK 1` in PowerShell and restart your computer. On a Mac, run `launchctl setenv CLAUDE_GALLERY_NO_UPDATE_CHECK 1`, then `launchctl kickstart -k gui/$(id -u)/com.claude-gallery.server` in Terminal; repeat after restarting the Mac.
 
-**Where things are kept.** Collections and pins never move files on disk; they are kept in `collections.json` in the artifacts folder. Earlier versions of edited files are in a hidden `.history` folder there, and deleted artifacts in a hidden `.recycle-bin` folder until you empty the Recycle Bin.
-
-**Reporting a problem.** Activity and errors are logged to `gallery.log`, in `Documents\ClaudeGallery` on Windows and `ClaudeGallery` in your home folder on a Mac. Attach it to a report on the [Issues page](https://github.com/HyperBioGhost/claude-gallery/issues).
+**Report a problem** on the [Issues page](https://github.com/HyperBioGhost/claude-gallery/issues) and attach the log.
 
 [//]: # (そうしろと囁くのよ、私のゴーストが)
