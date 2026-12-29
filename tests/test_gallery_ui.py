@@ -12,6 +12,7 @@ a machine without a browser. CI installs chromium, so these do run there.
 import json
 import os
 import pathlib
+import re
 
 import pytest
 
@@ -111,10 +112,20 @@ def test_version_badge_is_shown(gallery, page):
     page.wait_for_function(
         "() => document.getElementById('version-badge').textContent !== ''",
         timeout=5000)
-    v = gallery.mod.DISPLAY_VERSION
+    v = re.sub(r'(-g[0-9a-f]+)?(-dirty)?$', '', gallery.mod.DISPLAY_VERSION)
     expected = ('v' + v) if v[0].isdigit() else v   # "v2.3.0", but plain "dev"
-    assert page.locator('#version-badge').inner_text() == expected
+    assert page.locator('#version-badge').text_content() == expected
     assert '0.0.0-dev' not in expected
+
+
+def test_version_badge_leaves_out_the_commit(gallery, page):
+    """People see "v2.13.0-1"; the commit and "dirty" are for the log."""
+    for reported, shown in [('2.13.0', 'v2.13.0'), ('2.13.0-1-ge50b921-dirty', 'v2.13.0-1'),
+                            ('2.13.0-12-ge50b921', 'v2.13.0-12'), ('2.13.0-dirty', 'v2.13.0'), ('dev', 'dev')]:
+        page.route('**/version', lambda r: r.fulfill(json={'version': reported, 'note': '', 'onedrive': ''}))
+        page.evaluate('showVersion()')
+        assert page.locator('#version-badge').text_content() == shown, reported
+        page.unroute('**/version')
 
 
 def test_dev_build_shows_no_update_pill(page):

@@ -29,7 +29,7 @@ SRC = REPO / 'src'
 OUT = REPO / 'assets' / 'gallery-demo.png'
 HERE = Path(__file__).resolve().parent
 
-WIDTH, HEIGHT, SCALE = 1280, 1040, 1.5      # the page inside the window, CSS px
+WIDTH, HEIGHT, SCALE = 1440, 1040, 1.5      # the page inside the window, CSS px; three cards across
 
 # ── Sample artifacts ──────────────────────────────────────────────────
 

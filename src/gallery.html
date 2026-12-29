@@ -5043,10 +5043,12 @@
       const { version, note, onedrive } = await r.json();
       // Not supported, by design: say so once, plainly, and leave it there.
       document.getElementById('onedrive-note').textContent = onedrive || '';
-      // "v" only reads correctly in front of a number -- a source checkout
-      // reports things like "2.3.0-2-gab5dd4b-dirty" or plain "dev".
+      // A source checkout reports "2.3.0-2-gab5dd4b-dirty": show "v2.3.0-2".
+      // The commit and "dirty" stay in /version and the log, for bug reports.
+      // "v" only reads correctly in front of a number, not before plain "dev".
+      const shown = version.replace(/-dirty$/, '').replace(/-g[0-9a-f]+$/, '');
       document.getElementById('version-badge').textContent =
-        /^\d/.test(version) ? 'v' + version : version;
+        /^\d/.test(shown) ? 'v' + shown : shown;
       // The gallery had to take another port: say so where it is seen, so a
       // bookmark to the usual address does not just stop working.
       const notice = document.getElementById('port-note');

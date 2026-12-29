@@ -87,11 +87,11 @@ To have an artifact go straight into a collection, say so when you ask for it, f
 
 ## Update
 
-When a newer version is out, a **"vX.Y.Z available"** button appears at the top of the gallery page, beside the version number. The gallery checks each time the page opens; a new release can take up to six hours to show.
+When a newer version is out, a **"vX.Y.Z available"** button appears at the top of the gallery page, beside **Group by**. The gallery checks each time the page opens; a new release can take up to six hours to show.
 
 1. Click it. It opens the release page.
 2. Download the installer for your computer and run it, as you did to install. It stops the running gallery, replaces it and starts the new version. It also brings the gallery's instructions for Claude Code up to date, leaving the rest of your instructions as they were.
-3. Refresh the gallery page. The version number now shows the new version.
+3. Refresh the gallery page. The version number, at the bottom of the gear menu, now shows the new version.
 
 Your artifacts, collections and pins stay as they are. They live in the artifacts folder, which installing never touches: `Documents\ClaudeGallery\artifacts` on Windows, and `ClaudeGallery/artifacts` in your home folder on a Mac.
 
