@@ -3189,16 +3189,19 @@ def scroll_to(page, y):
 
 def card_in_view(page):
     """
-    The card nearest the middle of the screen and wholly on it: its name,
-    where its centre is, and how far down the screen it sits. A fixed screen
-    point landed between cards on CI, where fonts lay the grid out differently.
+    The card nearest the middle of the screen: its name, where its centre is,
+    and how far down the screen it sits. Its centre must show below the fixed
+    header, so it can be clicked; a row is over half the screen tall, so at
+    some positions no card is wholly on screen (seen on CI, whose fonts lay
+    the grid out differently).
     """
     return page.evaluate("""() => {
-        const cards = [...document.querySelectorAll('#grid .card')].filter(c => {
-            const r = c.getBoundingClientRect();
-            return c.offsetParent && r.top >= 0 && r.bottom <= innerHeight; });
-        const mid = innerHeight / 2;
-        cards.sort((a, b) => Math.abs(a.getBoundingClientRect().top - mid) - Math.abs(b.getBoundingClientRect().top - mid));
+        const under = document.querySelector('.home-header').getBoundingClientRect().bottom;
+        const centre = c => { const r = c.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+        const cards = [...document.querySelectorAll('#grid .card')].filter(c =>
+            c.offsetParent && centre(c) > under + 10 && centre(c) < innerHeight - 10);
+        const mid = (under + innerHeight) / 2;
+        cards.sort((a, b) => Math.abs(centre(a) - mid) - Math.abs(centre(b) - mid));
         const c = cards[0]; if (!c) return null;
         const r = c.getBoundingClientRect();
         return { name: c.querySelector('.card-name').textContent,
