@@ -27,15 +27,16 @@ Any other file in the artifacts folder still gets a card, with its type shown.
 **Getting artifacts in**
 - **Your AI saves them.** The gallery watches its folder, so anything saved there appears within a second. Claude Code is set up by the installer, and other AI agents can be set up in one step (see [Connect your AI](#connect-your-ai)).
 - **Paste anywhere.** Click the gallery and press **Ctrl+V** (**Cmd+V** on a Mac) to paste text, code, a web page or a copied file straight from a chat. The gallery recognises what you pasted and opens it. It stays unsaved until you choose **Save to gallery**, and the gallery asks before you leave without saving.
-- **Drag and drop** files onto the page, or use **Import files**.
+- **Drag and drop** files onto the page, or use **Import files** in the gear menu at the top right.
 - **Link large files instead of copying them.** Paste the path of a video or image (for example `D:\Renders\cut-03.mp4`) and the gallery shows it from where it is.
 
 **Finding and organising**
-- **Search** by name, and **filter** by file type with one click.
+- The header stays at the top while you scroll: the search in the middle, **Group by** and the gear menu on the right.
+- **Search** by name, and **filter** with one click on the tags under the search: Page, Text, Table, Picture, Video, Audio, or **Collections** to see only the collections.
 - **Group by** file type or date, and fold each group.
 - **Collections** gather related artifacts under one card, showing a few of the artifacts inside. Open a collection to see only its artifacts. While you look at an artifact, the folder button at the top right adds it to a collection, or moves it to another one.
 - **Pins** keep chosen artifacts and collections at the top, above a dividing line.
-- **Select…** to act on several artifacts at once: add them to a collection, pin them or delete them.
+- **Bulk action**, in the gear menu, acts on several artifacts at once: click the cards to tick them, then add them to a collection, pin them or delete them. Press Esc or Cancel to leave it.
 
 **Reviewing and editing**
 - **Edit** Markdown, HTML, code and data in the gallery, with a live preview beside the text. Each save keeps the previous version, and the last 10 can be undone.
@@ -43,7 +44,7 @@ Any other file in the artifacts folder still gets a card, with its type shown.
 - **View as** shows a file as a different type, for example a `.txt` that is really Markdown.
 - **Export** downloads the file as it is. Markdown can also be saved as HTML, Word or PDF; HTML as PDF or a PNG screenshot; diagrams as SVG or PNG.
 - **Open in tab** opens the artifact on its own, and the trash button deletes the one you are looking at.
-- **Recycle Bin** keeps what you delete until you empty it. Restore puts an artifact back, with "(restored)" added to its name and in the collection it came from. Delete or Empty Recycle Bin removes it from your computer for good. The count beside Recycle Bin turns orange at 10, red at 20, and keeps growing past 50.
+- **Recycle Bin**, in the gear menu, keeps what you delete until you empty it. Restore puts an artifact back, with "(restored)" added to its name and in the collection it came from. Delete or Empty Recycle Bin removes it from your computer for good. The count beside Recycle Bin turns orange at 10, red at 20, and keeps growing past 50.
 - If Windows will not let go of a file, for example because it is open in Word, the gallery says which program has it.
 - **Back** returns to the same place in the grid you left.
 

@@ -25,6 +25,8 @@
     --serif: "Iowan Old Style","Palatino Linotype","Palatino","Book Antiqua",Georgia,serif;
     --sans: "Inter","Helvetica Neue","Segoe UI",system-ui,sans-serif;
     --mono: "JetBrains Mono","Consolas","SF Mono",ui-monospace,monospace;
+    --page-pad: clamp(16px, 3vw, 40px);
+    --card-min: 400px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: var(--paper); color: var(--ink); height: 100%; }
@@ -33,32 +35,82 @@
   /* ── Homepage ─────────────────────────────────────────────────── */
   #homepage { min-height: 100vh; display: flex; flex-direction: column; }
 
+  /* The header stays at the top while the cards scroll under it. Full width:
+     the page fills the screen, the cards carry their own measure. */
   .home-header {
-    padding: 48px 56px 0;
-    max-width: 1200px;
-    margin: 0 auto;
-    width: 100%;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: oklch(98.5% 0.005 90 / 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--rule);
+  }
+  /* Equal side tracks keep the search at the true centre of the screen; each
+     is wide enough for Group by and the gear. */
+  .home-bar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(200px, 560px) minmax(220px, 1fr);
+    align-items: center;
+    gap: 20px;
+    padding: 12px var(--page-pad) 10px;
   }
   .home-title {
+    justify-self: start;
     font-family: var(--serif);
     font-weight: 400;
-    font-size: clamp(42px, 6vw, 72px);
-    line-height: 0.95;
-    letter-spacing: -0.03em;
-    margin-bottom: 8px;
+    font-size: 30px;
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
   .home-title em { font-style: italic; color: var(--accent); }
-  .home-sub {
-    font-size: 15px;
-    color: var(--ink-faint);
-    margin-bottom: 40px;
+  .home-right { justify-self: end; display: flex; align-items: center; gap: 12px; }
+  .home-row2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 var(--page-pad) 10px;
   }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  /* Notices and the open collection's name, between the header and the cards. */
+  .home-notes { padding: 16px var(--page-pad) 0; }
+
+  /* The gear and its menu. */
+  .gear-wrap { position: relative; }
+  .gear-btn {
+    display: grid; place-items: center; width: 34px; height: 34px;
+    border: 1px solid var(--rule); border-radius: 6px; background: white; color: var(--ink-soft); cursor: pointer;
+  }
+  .gear-btn:hover, .gear-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  .gear-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .gear-btn svg { width: 18px; height: 18px; }
+  .gear-menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 45; min-width: 230px; padding: 6px;
+    background: white; border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--card-shadow-hover);
+  }
+  .gear-menu[hidden] { display: none; }
+  .gear-menu [role="menuitem"] {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px;
+    background: none; color: var(--ink); font: 14px var(--sans); text-align: left; cursor: pointer; white-space: nowrap;
+  }
+  .gear-menu [role="menuitem"]:hover, .gear-menu [role="menuitem"]:focus-visible { background: var(--paper-warm); outline: none; }
+  .menu-icon { width: 16px; height: 16px; flex-shrink: 0; color: var(--ink-soft); }
+  .menu-label { flex: 1; }
+  .menu-foot { border-top: 1px solid var(--rule); margin: 6px -6px -6px; padding: 8px 16px; }
+
+  /* Bulk action: the strip in the tag row's place. */
+  .bulk-strip { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .bulk-strip::-webkit-scrollbar { display: none; }
+  .bulk-strip[hidden] { display: none; }
+  .bulk-count { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; margin-right: 4px; }
 
   /* Search */
   .search-wrap {
-    max-width: 560px;
+    width: 100%;
     position: relative;
-    margin-bottom: 48px;
   }
   .search-wrap svg {
     position: absolute;
@@ -70,8 +122,8 @@
   }
   #search {
     width: 100%;
-    padding: 14px 16px 14px 44px;
-    font-size: 16px;
+    padding: 9px 14px 9px 42px;
+    font-size: 15px;
     font-family: var(--sans);
     border: 1px solid var(--rule);
     border-radius: 8px;
@@ -89,20 +141,13 @@
   /* Grid */
   .grid-wrap {
     flex: 1;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 56px 80px;
+    padding: 16px var(--page-pad) 80px;
     width: 100%;
   }
-  /* Filter chips + grouping */
-  .browse-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 28px;
-  }
-  .type-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* The tags: one line that scrolls sideways when it runs out of room. */
+  .type-chips { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .type-chips::-webkit-scrollbar { display: none; }
+  .type-chips[hidden] { display: none; }
   .type-chip {
     font-family: var(--sans);
     font-size: 13px;
@@ -112,6 +157,8 @@
     background: white;
     color: var(--ink-soft);
     cursor: pointer;
+    white-space: nowrap;
+    flex: 0 0 auto;
     transition: border-color 0.15s, color 0.15s, background 0.15s;
   }
   .type-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
@@ -201,10 +248,11 @@
     color: var(--ink-faint);
   }
 
+  /* One card size for every kind: wide enough to show a page's look. */
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
+    gap: 16px;
   }
   .card {
     background: white;
@@ -221,7 +269,7 @@
     box-shadow: var(--card-shadow-hover);
   }
   .card-preview {
-    height: 160px;
+    aspect-ratio: 16 / 10;
     overflow: hidden;
     background: var(--paper-warm);
     position: relative;
@@ -299,14 +347,14 @@
     text-align: left;
   }
   .excerpt-label {
-    font: 600 9px var(--mono);
+    font: 600 10px var(--mono);
     letter-spacing: 0.09em;
     text-transform: uppercase;
     color: oklch(60% 0.02 160);
     margin-bottom: 10px;
   }
   .excerpt-title {
-    font: 600 19px/1.15 var(--serif);
+    font: 600 22px/1.2 var(--serif);
     color: oklch(30% 0.03 200);
     margin-bottom: 8px;
     display: -webkit-box;
@@ -315,16 +363,16 @@
     overflow: hidden;
   }
   .excerpt-body {
-    font: 11px/1.55 var(--sans);
-    color: oklch(52% 0.015 200);
-    max-width: 36ch;
+    font: 13px/1.55 var(--sans);
+    color: oklch(48% 0.015 200);
+    max-width: 60ch;
     display: -webkit-box;
-    -webkit-line-clamp: 4;
+    -webkit-line-clamp: 6;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .excerpt-code {
-    font: 10px/1.6 var(--mono);
+    font: 12px/1.6 var(--mono);
     white-space: pre;
     overflow: hidden;
     color: oklch(48% 0.015 200);
@@ -332,7 +380,7 @@
     padding: 0;
   }
   .excerpt-code .hljs { background: none; padding: 0; }
-  .excerpt-table { border-collapse: collapse; width: 100%; font: 10px var(--sans); color: oklch(48% 0.015 160); table-layout: fixed; }
+  .excerpt-table { border-collapse: collapse; width: 100%; font: 12px var(--sans); color: oklch(48% 0.015 160); table-layout: fixed; }
   .excerpt-table th { text-align: left; font-weight: 600; color: oklch(38% 0.03 160); background: oklch(94% 0.012 160); }
   .excerpt-table th, .excerpt-table td {
     border-bottom: 1px solid oklch(90% 0.012 160);
@@ -355,12 +403,12 @@
   }
   .collage .tile.pic { padding: 0; }
   .collage .tile.pic img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
-  .collage .tile.left  { width: 46%; height: 117px; left: 8%;  top: 31px; transform: rotate(-7deg); }
-  .collage .tile.right { width: 43%; height: 115px; right: 8%; top: 26px; transform: rotate(7deg); background: oklch(98.5% 0.008 90); }
-  .collage .tile.front { width: 41%; height: 93px;  left: 30%; top: 70px; transform: rotate(-1deg); }
-  .collage .tile.solo  { width: 52%; height: 120px; left: 24%; top: 24px; transform: rotate(-3deg); }
-  .tile-label { font: 600 7px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); margin-bottom: 6px; }
-  .tile-title { font: 14px/1.1 var(--serif); color: oklch(30% 0.03 200); overflow-wrap: anywhere;
+  .collage .tile.left  { width: 46%; height: 73%; left: 8%;  top: 19%; transform: rotate(-7deg); }
+  .collage .tile.right { width: 43%; height: 72%; right: 8%; top: 16%; transform: rotate(7deg); background: oklch(98.5% 0.008 90); }
+  .collage .tile.front { width: 41%; height: 58%; left: 30%; top: 44%; transform: rotate(-1deg); }
+  .collage .tile.solo  { width: 52%; height: 75%; left: 24%; top: 15%; transform: rotate(-3deg); }
+  .tile-label { font: 600 9px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--c); margin-bottom: 6px; }
+  .tile-title { font: 18px/1.15 var(--serif); color: oklch(30% 0.03 200); overflow-wrap: anywhere;
                 display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .tile-line { height: 2px; background: oklch(90% 0.012 160); margin-top: 6px; width: 90%; }
   .tile-line.short { width: 55%; }
@@ -570,13 +618,6 @@
   body.select-mode .card { cursor: default; }
   body.select-mode .card:hover { transform: none; }
 
-  /* Home toolbar (select/delete) */
-  .home-actions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 20px;
-  }
   .home-action-btn {
     background: white;
     border: 1px solid var(--rule);
@@ -600,7 +641,7 @@
   /* The count grows louder the longer the bin is left: plain under 10,
      orange from 10, red from 20, and from 51 one pixel bigger per artifact
      (set by setBinCount). Meant to be impossible to ignore. */
-  .bin-count { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .bin-count { font-size: calc(1em + var(--grow, 0) * 1px); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
   .bin-count.warn { color: var(--warn); }
   .bin-count.alarm { color: var(--danger); }
   #bin-dialog {
@@ -697,7 +738,7 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
-    margin: 4px 0 24px;
+    margin: 0 0 4px;
   }
   .collection-bar.visible { display: flex; }
   .crumb-home {
@@ -719,9 +760,9 @@
     color: var(--ink);
     overflow-wrap: anywhere;
   }
-  .collections-error { font-size: 14px; color: var(--danger); margin: -28px 0 28px; }
+  .collections-error { font-size: 14px; color: var(--danger); margin: 0 0 12px; }
   .port-note { font-size: 14px; color: var(--ink-soft); background: var(--highlight); border-radius: 6px;
-               padding: 8px 12px; margin: -28px 0 28px; max-width: 72ch; }
+               padding: 8px 12px; margin: 0 0 12px; max-width: 72ch; }
   .port-note:empty { display: none; }
   .collections-error:empty { display: none; }
 
@@ -904,21 +945,14 @@
   }
   #import-status {
     font-size: 12px;
-    color: var(--ink-faint);
-    margin-left: 4px;
-  }
-  /* Version sits quietly at the end of the action row. It exists so a bug
-     report can name the build it came from. */
-  .home-meta {
+    color: var(--ink-soft);
     margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    white-space: nowrap;
   }
   .version-badge {
     font-family: var(--mono);
-    font-size: 11px;
-    color: var(--ink-faint);
+    font-size: 12px;
+    color: var(--ink-soft);
     letter-spacing: 0.3px;
   }
   .update-pill {
@@ -1343,11 +1377,11 @@
   }
   .server-down button:hover { border-color: var(--accent); color: var(--accent); }
 
-  @media (max-width: 768px) {
-    .home-header { padding: 32px 24px 0; }
-    .grid-wrap { padding: 0 24px 60px; }
-    .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
-    .card-preview { height: 120px; }
+  @media (max-width: 760px) {
+    .home-bar { grid-template-columns: 1fr auto; gap: 10px 12px; }
+    .search-wrap { grid-column: 1 / -1; grid-row: 2; }
+    .group-wrap label { display: none; }
+    #import-status { display: none; }
   }
 </style>
 </head>
@@ -1355,46 +1389,71 @@
 
 <!-- ═══ HOMEPAGE ═══ -->
 <div id="homepage">
-  <div class="home-header">
-    <h1 class="home-title"><em>Gallery</em></h1>
-    <p class="home-sub" id="file-count">Loading artifacts...</p>
+  <!-- A fixed header. Row one: the name at the left, search at the centre of
+       the screen, Group by and the gear at the right. Row two: the tags; in
+       Bulk action the strip of bulk buttons takes their place, so the header
+       keeps its height and search stays usable while picking. -->
+  <header class="home-header">
+    <div class="home-bar">
+      <h1 class="home-title"><em>Gallery</em></h1>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="search" placeholder="Search artifacts..." autocomplete="off" aria-label="Search artifacts">
+      </div>
+      <div class="home-right">
+        <a class="update-pill" id="update-pill" target="_blank" rel="noopener" style="display:none"></a>
+        <div class="group-wrap">
+          <label for="group-select">Group by</label>
+          <select class="group-select" id="group-select" onchange="setGroupBy(this.value)">
+            <option value="none">Nothing</option>
+            <option value="ext">File type</option>
+            <option value="date">Date added</option>
+          </select>
+        </div>
+        <div class="gear-wrap">
+          <button class="gear-btn" id="gear-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="gear-menu"
+                  aria-label="More" title="More" onclick="toggleGearMenu(event)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <circle cx="12" cy="12" r="6" stroke-width="2"/><circle cx="12" cy="12" r="2.2" stroke-width="2"/>
+              <path stroke-width="3.2" d="M12 2.6v3.6M12 17.8v3.6M2.6 12h3.6M17.8 12h3.6M5.35 5.35l2.55 2.55M16.1 16.1l2.55 2.55M5.35 18.65l2.55-2.55M16.1 7.9l2.55-2.55"/>
+            </svg>
+          </button>
+          <div class="gear-menu" id="gear-menu" role="menu" aria-label="More" hidden>
+            <button role="menuitem" id="import-btn" onclick="closeGearMenu(); document.getElementById('import-input').click()">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.3 8 10.5l3.2-3.2M2.5 12.5v1h11v-1"/></svg>
+              <span class="menu-label">Import files</span></button>
+            <button role="menuitem" class="bin-btn" id="bin-btn" onclick="closeGearMenu(); openBin()"><svg class="menu-icon recycle-icon"
+                    viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true"><use href="#recycle-arrow"/><use href="#recycle-arrow" transform="rotate(120 8 9.37)"/><use href="#recycle-arrow" transform="rotate(240 8 9.37)"/></svg><span class="menu-label">Recycle Bin</span><span class="bin-count" id="bin-count"></span></button>
+            <button role="menuitem" id="select-mode-btn" onclick="closeGearMenu(); toggleSelectMode()">
+              <svg class="menu-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><path d="m9.5 11.5 1.5 1.5 3-3"/></svg>
+              <span class="menu-label">Bulk action</span></button>
+            <!-- So a bug report can name the build it came from. -->
+            <div class="menu-foot"><span class="version-badge" id="version-badge"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="home-row2">
+      <div class="type-chips" id="type-chips" role="toolbar" aria-label="Show"></div>
+      <div class="bulk-strip" id="bulk-strip" role="toolbar" aria-label="Bulk action" hidden>
+        <button class="home-action-btn" id="bulk-cancel" onclick="toggleSelectMode()">Cancel</button>
+        <span class="bulk-count" id="bulk-count" role="status">0 selected</span>
+        <button class="home-action-btn" id="add-to-collection-btn" onclick="openCollectionDialog('add')">Add to collection</button>
+        <button class="home-action-btn" id="remove-from-collection-btn" onclick="removeSelectedFromCollection()" style="display:none">Remove from collection</button>
+        <button class="home-action-btn" id="pin-selected-btn" onclick="pinSelected()">Pin</button>
+        <button class="home-action-btn danger" id="delete-selected-btn" onclick="deleteSelected()">Delete Selected</button>
+      </div>
+      <span id="import-status" role="status"></span>
+    </div>
+    <input type="file" id="import-input" multiple style="display:none" onchange="handleImportInput(event)">
+  </header>
+  <div class="home-notes">
+    <p class="sr-only" id="file-count" role="status">Loading artifacts...</p>
     <p class="port-note" id="port-note" role="status"></p>
     <p class="port-note" id="onedrive-note" role="status"></p>
     <p class="collections-error" id="collections-error" role="alert"></p>
-    <div class="search-wrap">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      <input type="text" id="search" placeholder="Search artifacts..." autocomplete="off">
-    </div>
-    <div class="browse-bar">
-      <div class="type-chips" id="type-chips"></div>
-      <div class="group-wrap">
-        <label for="group-select">Group by</label>
-        <select class="group-select" id="group-select" onchange="setGroupBy(this.value)">
-          <option value="none">Nothing</option>
-          <option value="ext">File type</option>
-          <option value="date">Date added</option>
-        </select>
-      </div>
-    </div>
-    <div class="home-actions">
-      <button class="home-action-btn" id="import-btn" onclick="document.getElementById('import-input').click()">Import files</button>
-      <input type="file" id="import-input" multiple style="display:none" onchange="handleImportInput(event)">
-      <button class="home-action-btn" id="select-mode-btn" onclick="toggleSelectMode()">Select&hellip;</button>
-      <button class="home-action-btn" id="add-to-collection-btn" onclick="openCollectionDialog('add')" style="display:none">Add to collection</button>
-      <button class="home-action-btn" id="remove-from-collection-btn" onclick="removeSelectedFromCollection()" style="display:none">Remove from collection</button>
-      <button class="home-action-btn" id="pin-selected-btn" onclick="pinSelected()" style="display:none">Pin</button>
-      <button class="home-action-btn danger" id="delete-selected-btn" onclick="deleteSelected()" style="display:none">Delete Selected</button>
-      <button class="home-action-btn bin-btn" id="bin-btn" onclick="openBin()" style="display:none"><svg class="recycle-icon"
-              viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true"><use href="#recycle-arrow"/><use href="#recycle-arrow" transform="rotate(120 8 9.37)"/><use href="#recycle-arrow" transform="rotate(240 8 9.37)"/></svg><span>Recycle Bin</span><span class="bin-count" id="bin-count"></span></button>
-      <span id="import-status"></span>
-      <span class="home-meta">
-        <a class="update-pill" id="update-pill" target="_blank" rel="noopener" style="display:none"></a>
-        <span class="version-badge" id="version-badge"></span>
-      </span>
-    </div>
-    <!-- Under the action row, so the controls above stay put whichever view
-         is open, and the collection's name sits directly over its cards. -->
+    <!-- Over the cards, so the collection's name sits directly above them. -->
     <div class="collection-bar" id="collection-bar">
       <button class="crumb-home" onclick="openCollection(null)"><span class="crumb-arrow" aria-hidden="true">&#8592;</span>All artifacts</button>
       <span class="crumb-sep" aria-hidden="true">/</span>
@@ -2076,9 +2135,9 @@
   let files = [], filtered = [], activeFile = null;
   // One dimension drives both controls: the file extension. The chip you click
   // and the header you read name the same thing.
-  let extFilter = null;              // null = every type
+  let kindFilter = null;             // null = everything; a KINDS key; or 'collections'
   let groupBy = 'none';              // 'none' | 'ext' | 'date'
-  let countByExt = new Map();        // extension -> matches within the current search
+  let countByKind = new Map();       // kind -> matches within the current search
   const groupHeaderByKey = new Map();
   const foldedGroups = new Set();    // '<mode>:<group key>'
   // Collections, as the server keeps them. An artifact is in at most one, and
@@ -2148,6 +2207,20 @@
   // ── Utilities ─────────────────────────────────────────────────────
 
   function getExt(name) { return name.includes('.') ? name.split('.').pop().toLowerCase() : ''; }
+
+  // The tag row's kinds, in the order the row shows them. Plain words for
+  // what a file is; Group by File type still splits by extension.
+  const KINDS = [
+    ['page', 'Page'], ['text', 'Text'], ['table', 'Table'], ['picture', 'Picture'],
+    ['video', 'Video'], ['audio', 'Audio'], ['other', 'Other'],
+  ];
+  const KIND_OF_TYPE = {
+    html: 'page', svg: 'picture', img: 'picture', csv: 'table', video: 'video', audio: 'audio',
+    md: 'text', json: 'text', py: 'text', js: 'text', ts: 'text', css: 'text',
+    xml: 'text', yaml: 'text', mmd: 'text', txt: 'text', file: 'other',
+  };
+  function kindOf(name) { return KIND_OF_TYPE[getType(name)] || 'other'; }
+  function kindLabel(kind) { return (KINDS.find(k => k[0] === kind) || [kind, kind])[1]; }
 
   function getType(name) {
     const e = getExt(name);
@@ -2322,9 +2395,7 @@
   function buildCard(f) {
     const card = document.createElement('div');
     card.className = 'card';
-    card.onclick = () => {
-      if (!selectMode) openDetail(f);
-    };
+    card.onclick = () => cardClick(card, f);
 
     const check = document.createElement('input');
     check.type = 'checkbox';
@@ -2569,6 +2640,14 @@
     return name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
   }
 
+  // Open it; in Bulk action, tick it instead.
+  function cardClick(card, f) {
+    if (!selectMode) { openDetail(f); return; }
+    const check = card.querySelector('.select-check');
+    check.checked = !check.checked;
+    check.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
   function getCard(f) {
     const el = getCardNode(f);
     syncCollectionTag(el, f.name);
@@ -2583,7 +2662,7 @@
     if (cached && cached.mtime === f.mtime) {
       const t = cached.el.querySelector('.card-time');
       if (t) t.textContent = timeAgo(f.mtime);
-      cached.el.onclick = () => { if (!selectMode) openDetail(f); };
+      cached.el.onclick = () => cardClick(cached.el, f);
       return cached.el;
     }
     const el = buildCard(f);
@@ -2605,21 +2684,22 @@
     const scope = open ? files.filter(f => memberOf.get(f.name) === open) : files;
     const searchMatched = q ? scope.filter(f => fuzzyMatch(q, f.name)) : scope.slice();
 
-    countByExt = new Map();
+    countByKind = new Map();
     searchMatched.forEach(f => {
-      const e = getExt(f.name) || '(none)';
-      countByExt.set(e, (countByExt.get(e) || 0) + 1);
+      const k = kindOf(f.name);
+      countByKind.set(k, (countByKind.get(k) || 0) + 1);
     });
 
-    let shown = extFilter
-      ? searchMatched.filter(f => (getExt(f.name) || '(none)') === extFilter)
+    // The Collections tag shows the collections alone.
+    let shown = kindFilter === 'collections' ? []
+      : kindFilter ? searchMatched.filter(f => kindOf(f.name) === kindFilter)
       : searchMatched;
     // Browsing the homepage, a filed artifact is reached through its
     // collection's card. A search or a type chip reaches inside collections,
     // so nothing filed away becomes unfindable.
-    const browsing = !open && !q && !extFilter;
+    const browsing = !open && !q && !kindFilter;
     if (browsing) shown = shown.filter(f => !memberOf.has(f.name));
-    let shownCollections = (open || extFilter) ? [] : collections
+    let shownCollections = (open || (kindFilter && kindFilter !== 'collections')) ? [] : collections
       .filter(c => !q || fuzzyMatch(q, c.name))
       .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -2627,7 +2707,7 @@
     // while nothing is typed or picked; a search is one list, where pinned
     // cards keep their filled pin.
     pinnedItems = [];
-    if (!q && !extFilter) {
+    if (!q && !kindFilter) {
       const fileByName = new Map(shown.map(f => [f.name, f]));
       const collById = new Map(shownCollections.map(c => [c.id, c]));
       const pins = open ? open.pinned.map(n => ({ artifact: n })) : homePins;
@@ -2659,45 +2739,43 @@
     document.getElementById('file-count').textContent = text;
   }
 
-  // Chips come from the types actually present, so the row never offers a
-  // filter that matches nothing in the collection.
+  // Chips come from the kinds actually present, so the row never offers a
+  // filter that matches nothing in the collection. One Collections tag, on
+  // the homepage, stands for every collection.
   function renderTypeChips(searchTotal, scope) {
-    const present = new Map();
-    scope.forEach(f => {
-      const e = getExt(f.name) || '(none)';
-      present.set(e, (present.get(e) || 0) + 1);
-    });
-    const order = [...present.keys()].sort(
-      (a, b) => present.get(b) - present.get(a) || a.localeCompare(b));
-
+    const present = new Set(scope.map(f => kindOf(f.name)));
     const wrap = document.getElementById('type-chips');
     wrap.innerHTML = '';
-    wrap.appendChild(makeChip(null, 'All', searchTotal, extFilter === null));
-    order.forEach(e => {
-      const n = countByExt.get(e) || 0;
-      wrap.appendChild(makeChip(e, e === '(none)' ? 'no extension' : '.' + e, n,
-                                extFilter === e));
+    wrap.appendChild(makeChip(null, 'All', searchTotal, kindFilter === null));
+    KINDS.forEach(([k, label]) => {
+      if (present.has(k)) wrap.appendChild(makeChip(k, label, countByKind.get(k) || 0, kindFilter === k));
     });
+    if (!openCollectionId && collections.length) {
+      const q = document.getElementById('search').value.trim();
+      const n = collections.filter(c => !q || fuzzyMatch(q, c.name)).length;
+      wrap.appendChild(makeChip('collections', 'Collections', n, kindFilter === 'collections'));
+    }
   }
 
-  function chipLabel(ext) {
-    return ext === '(none)' ? 'extension-less' : '.' + ext;
+  function chipLabel(kind) {
+    return kindLabel(kind);
   }
 
-  function makeChip(ext, label, count, active) {
+  function makeChip(kind, label, count, active) {
     const b = document.createElement('button');
     b.className = 'type-chip' + (active ? ' active' : '');
-    b.dataset.ext = ext === null ? '' : ext;
+    b.dataset.kind = kind === null ? '' : kind;
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
     b.innerHTML = label + '<span class="chip-count">' + count + '</span>';
     // A zero chip would only ever produce an empty grid. The active one stays
     // live so it can always be switched off.
     b.disabled = count === 0 && !active;
-    b.onclick = () => setExtFilter(active ? null : ext);
+    b.onclick = () => setKindFilter(active ? null : kind);
     return b;
   }
 
-  function setExtFilter(ext) {
-    extFilter = ext;
+  function setKindFilter(kind) {
+    kindFilter = kind;
     applyFilters();
     renderGrid();
   }
@@ -2792,8 +2870,9 @@
     if (nothing) {
       const q = document.getElementById('search').value.trim();
       empty.querySelector('.msg').textContent =
-        q && extFilter ? 'No ' + chipLabel(extFilter) + ' artifacts match "' + q + '"'
-        : extFilter ? 'No ' + chipLabel(extFilter) + ' artifacts yet'
+        kindFilter === 'collections' ? (q ? 'No collections match "' + q + '"' : 'No collections yet')
+        : q && kindFilter ? 'No ' + chipLabel(kindFilter) + ' artifacts match "' + q + '"'
+        : kindFilter ? 'No ' + chipLabel(kindFilter) + ' artifacts yet'
         : q ? 'No artifacts match "' + q + '"'
         : openCollectionId ? 'This collection is empty'
         : 'No artifacts yet';
@@ -3186,7 +3265,7 @@
     openCollectionId = id;
     // The search and the chip were for the view being left.
     document.getElementById('search').value = '';
-    extFilter = null;
+    kindFilter = null;
     syncCollectionBar();
     applyFilters();
     renderGrid();
@@ -3721,7 +3800,7 @@
 
   // Ticking a card renames the Pin button to what it would now do.
   document.getElementById('grid').addEventListener('change', e => {
-    if (e.target.classList.contains('select-check')) syncPinSelectedButton();
+    if (e.target.classList.contains('select-check')) { syncPinSelectedButton(); syncBulkCount(); }
   });
 
   document.getElementById('search').addEventListener('input', e => {
@@ -3734,19 +3813,56 @@
   function toggleSelectMode() {
     selectMode = !selectMode;
     document.body.classList.toggle('select-mode', selectMode);
-    const btn = document.getElementById('select-mode-btn');
-    btn.classList.toggle('active', selectMode);
-    btn.textContent = selectMode ? 'Cancel' : 'Select…';
-    document.getElementById('delete-selected-btn').style.display = selectMode ? '' : 'none';
-    document.getElementById('add-to-collection-btn').style.display = selectMode ? '' : 'none';
+    // The strip takes the tags' place, so the header keeps its height.
+    document.getElementById('type-chips').hidden = selectMode;
+    document.getElementById('bulk-strip').hidden = !selectMode;
     syncCollectionBar();
-    syncPinSelectedButton();
-    // Leaving Select mode drops the picks, so the next round starts clean
+    // Leaving Bulk action drops the picks, so the next round starts clean
     // rather than with checks left on cards since hidden.
     if (!selectMode) {
       document.querySelectorAll('.card .select-check:checked').forEach(c => { c.checked = false; });
     }
+    syncPinSelectedButton();
+    syncBulkCount();
+    if (selectMode) document.getElementById('bulk-cancel').focus();
   }
+
+  function syncBulkCount() {
+    const n = selectMode ? selectedNames().length : 0;
+    document.getElementById('bulk-count').textContent = n + ' selected';
+  }
+
+  // ── The gear menu ─────────────────────────────────────────────────
+  function gearOpen() { return !document.getElementById('gear-menu').hidden; }
+
+  function toggleGearMenu(e) {
+    if (e) e.stopPropagation();
+    gearOpen() ? closeGearMenu() : openGearMenu();
+  }
+
+  function openGearMenu() {
+    document.getElementById('gear-menu').hidden = false;
+    document.getElementById('gear-btn').setAttribute('aria-expanded', 'true');
+    document.querySelector('#gear-menu [role="menuitem"]').focus();
+  }
+
+  function closeGearMenu(refocus) {
+    if (!gearOpen()) return;
+    document.getElementById('gear-menu').hidden = true;
+    document.getElementById('gear-btn').setAttribute('aria-expanded', 'false');
+    if (refocus) document.getElementById('gear-btn').focus();
+  }
+
+  document.addEventListener('click', e => {
+    if (gearOpen() && !e.target.closest('.gear-wrap')) closeGearMenu();
+  });
+  document.getElementById('gear-menu').addEventListener('keydown', e => {
+    const items = [...document.querySelectorAll('#gear-menu [role="menuitem"]')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    if (e.key === 'Tab') closeGearMenu();
+  });
 
   // Ask once, then delete. Shared by Select mode and the detail view, so both
   // say the same true thing about each kind of artifact. Resolves to true when
@@ -3863,10 +3979,10 @@
     binCount = n;
     const btn = document.getElementById('bin-btn');
     const count = document.getElementById('bin-count');
-    btn.style.display = n > 0 ? '' : 'none';
     count.textContent = n > 0 ? String(n) : '';
     count.className = 'bin-count' + (n >= 20 ? ' alarm' : n >= 10 ? ' warn' : '');
-    count.style.fontSize = n > 50 ? (12 + (n - 50)) + 'px' : '';
+    // One pixel per artifact past 50, on top of the size of the words beside it.
+    count.style.setProperty('--grow', n > 50 ? String(n - 50) : '0');
     const label = 'Recycle Bin, ' + n + (n === 1 ? ' artifact' : ' artifacts');
     btn.title = label;
     btn.setAttribute('aria-label', label);
@@ -4893,10 +5009,12 @@
       return;
     }
     if (e.key === 'Escape') {
+      if (gearOpen()) { closeGearMenu(true); return; }
       if (binOpen) { closeBin(); return; }
       if (dialog) { closeCollectionDialog(); return; }
       if (editMode) { cancelEdit(); return; }
       if (activeFile) { goHome(); return; }
+      if (selectMode && !e.target.closest('input, textarea, select')) { toggleSelectMode(); return; }
       // Out of a collection, unless Escape is clearing a field being typed in.
       if (openCollectionId && !e.target.closest('input, textarea, select')) {
         openCollection(null); return;

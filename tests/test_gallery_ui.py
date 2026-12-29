@@ -75,6 +75,17 @@ def wait_for_app(page, timeout=15000):
         timeout=timeout)
 
 
+def bulk_action(page):
+    """Bulk action is in the gear menu."""
+    page.click('#gear-btn')
+    page.click('#select-mode-btn')
+
+
+def from_gear(page, item):
+    page.click('#gear-btn')
+    page.click(item)
+
+
 def open_editor(page, name):
     """Open an artifact and enter edit mode."""
     page.click(f'.card:has-text("{name}")')
@@ -604,7 +615,7 @@ def seed_mixed(gallery, page):
 
 def chips(page):
     return page.evaluate("""() => [...document.querySelectorAll('.type-chip')].map(c => ({
-        ext: c.dataset.ext, count: +c.querySelector('.chip-count').textContent,
+        kind: c.dataset.kind, count: +c.querySelector('.chip-count').textContent,
         active: c.classList.contains('active'), disabled: c.disabled }))""")
 
 
@@ -621,18 +632,33 @@ def visual_sequence(page):
     }""")
 
 
-def test_chips_come_from_the_types_actually_present(gallery, page):
+def test_chips_come_from_the_kinds_actually_present(gallery, page):
     seed_mixed(gallery, page)
     c = chips(page)
-    assert [x['ext'] for x in c] == ['', 'html', 'md', 'csv'], c   # All, then size desc
-    by = {x['ext']: x['count'] for x in c}
-    assert by == {'': 6, 'html': 3, 'md': 2, 'csv': 1}, by
+    assert [x['kind'] for x in c] == ['', 'page', 'text', 'table'], c
+    by = {x['kind']: x['count'] for x in c}
+    assert by == {'': 6, 'page': 3, 'text': 2, 'table': 1}, by
     assert c[0]['active'], 'All should start selected'
+
+
+def test_chips_keep_one_order_whatever_the_counts(gallery, page):
+    """The row reads the same every visit: Page, Text, Table, ... not biggest first."""
+    gallery.write('one.html', TALL_HTML)
+    for i in range(3):
+        gallery.write(f'n{i}.md', '# n\n')
+    gallery.write('script.py', 'print(1)\n')
+    gallery.write('pic.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    expect(page.locator('.type-chip')).to_have_count(4)
+    c = chips(page)
+    assert [x['kind'] for x in c] == ['', 'page', 'text', 'picture'], c
+    assert {x['kind']: x['count'] for x in c}['text'] == 4, c   # .md and .py are both text
 
 
 def test_clicking_a_chip_filters_to_that_type(gallery, page):
     seed_mixed(gallery, page)
-    page.click('.type-chip[data-ext="md"]')
+    page.click('.type-chip[data-kind="text"]')
     page.wait_for_timeout(200)
     names = visual_sequence(page)
     assert names and all(n.endswith('.md') for n in names), names
@@ -641,9 +667,9 @@ def test_clicking_a_chip_filters_to_that_type(gallery, page):
 
 def test_clicking_the_active_chip_clears_the_filter(gallery, page):
     seed_mixed(gallery, page)
-    page.click('.type-chip[data-ext="md"]')
+    page.click('.type-chip[data-kind="text"]')
     page.wait_for_timeout(150)
-    page.click('.type-chip[data-ext="md"]')
+    page.click('.type-chip[data-kind="text"]')
     page.wait_for_timeout(150)
     assert len(visual_sequence(page)) == 6
     assert chips(page)[0]['active']
@@ -654,22 +680,22 @@ def test_chip_counts_follow_the_search(gallery, page):
     seed_mixed(gallery, page)
     page.fill('#search', 'note')
     page.wait_for_timeout(300)
-    by = {x['ext']: x for x in chips(page)}
-    assert by['md']['count'] == 2, by
-    assert by['html']['count'] == 0 and by['html']['disabled'], by['html']
+    by = {x['kind']: x for x in chips(page)}
+    assert by['text']['count'] == 2, by
+    assert by['page']['count'] == 0 and by['page']['disabled'], by['page']
     assert by['']['count'] == 2, by['']
 
 
 def test_the_active_chip_stays_clickable_at_zero(gallery, page):
     """Otherwise a search could strand the filter with no way to switch it off."""
     seed_mixed(gallery, page)
-    page.click('.type-chip[data-ext="csv"]')
+    page.click('.type-chip[data-kind="table"]')
     page.wait_for_timeout(150)
     page.fill('#search', 'page-')
     page.wait_for_timeout(300)
-    csv = [x for x in chips(page) if x['ext'] == 'csv'][0]
+    csv = [x for x in chips(page) if x['kind'] == 'table'][0]
     assert csv['count'] == 0 and csv['active'] and not csv['disabled'], csv
-    page.click('.type-chip[data-ext="csv"]')
+    page.click('.type-chip[data-kind="table"]')
     page.wait_for_timeout(200)
     assert len(visual_sequence(page)) == 3
 
@@ -734,7 +760,7 @@ def test_grouping_off_shows_no_headers(gallery, page):
 
 def test_filter_and_grouping_compose(gallery, page):
     seed_mixed(gallery, page)
-    page.click('.type-chip[data-ext="html"]')
+    page.click('.type-chip[data-kind="page"]')
     page.select_option('#group-select', 'ext')
     page.wait_for_timeout(300)
     seq = visual_sequence(page)
@@ -745,11 +771,11 @@ def test_filter_and_grouping_compose(gallery, page):
 
 def test_empty_state_names_the_constraint(gallery, page):
     seed_mixed(gallery, page)
-    page.click('.type-chip[data-ext="md"]')
+    page.click('.type-chip[data-kind="text"]')
     page.fill('#search', 'zzz-nothing')
     page.wait_for_timeout(300)
     msg = page.locator('#grid-empty .msg').inner_text()
-    assert '.md' in msg and 'zzz-nothing' in msg, msg
+    assert 'Text' in msg and 'zzz-nothing' in msg, msg
 
 
 def test_grouping_never_relocates_a_card(gallery, page):
@@ -764,7 +790,7 @@ def test_grouping_never_relocates_a_card(gallery, page):
         ".map(e => e.querySelector('.card-name').textContent)")
     page.select_option('#group-select', 'ext')
     page.wait_for_timeout(250)
-    page.click('.type-chip[data-ext="md"]')
+    page.click('.type-chip[data-kind="text"]')
     page.wait_for_timeout(250)
     page.select_option('#group-select', 'date')
     page.wait_for_timeout(250)
@@ -847,19 +873,19 @@ def test_folding_is_not_filtering(gallery, page):
     """
     grouped_by_type(gallery, page)
     before_count = page.locator('#file-count').inner_text()
-    before_chips = {c['ext']: c['count'] for c in chips(page)}
+    before_chips = {c['kind']: c['count'] for c in chips(page)}
 
     header_for(page, 'html').click()
     page.wait_for_timeout(250)
     assert page.locator('#file-count').inner_text() == before_count
-    assert {c['ext']: c['count'] for c in chips(page)} == before_chips
+    assert {c['kind']: c['count'] for c in chips(page)} == before_chips
 
     # Force the counts to be produced again while a group is folded.
     page.evaluate('applyFilters()')
     page.wait_for_timeout(150)
     assert page.locator('#file-count').inner_text() == before_count, \
         'counts were rebuilt from the visible cards'
-    assert {c['ext']: c['count'] for c in chips(page)} == before_chips
+    assert {c['kind']: c['count'] for c in chips(page)} == before_chips
     assert visible_cards_of(page, 'html') == 0, 'fold lost on recount'
 
 
@@ -1072,7 +1098,7 @@ def test_removing_a_linked_artifact_says_the_asset_stays(gallery, page):
     page.reload(wait_until='networkidle')
     wait_for_app(page)
 
-    page.click('#select-mode-btn')
+    bulk_action(page)
     page.check('.card:has-text("music.wav") .select-check')
     page.click('#delete-selected-btn')
     q = answer_question(page, 'delete')
@@ -1908,7 +1934,7 @@ def test_delete_removes_the_card(gallery, page):
     gallery.write('doomed.md', 'x')
     page.reload(wait_until='networkidle')
     wait_for_app(page)
-    page.click('#select-mode-btn')
+    bulk_action(page)
     page.check('.card:has-text("doomed.md") .select-check')
     page.click('#delete-selected-btn')
     answer_question(page, 'delete')
@@ -2079,24 +2105,26 @@ def result_names(page):
 
 def select(page, *names):
     if not page.locator('body.select-mode').count():
-        page.click('#select-mode-btn')
+        bulk_action(page)
     for n in names:
         page.check(f'.card:has-text("{n}") .select-check')
 
 
-def test_select_offers_collection_actions(gallery, page):
+def test_bulk_action_offers_collection_actions(gallery, page):
     gallery.write('a.md', 'x')
     page.reload(wait_until='networkidle')
     wait_for_app(page)
-    assert page.locator('#select-mode-btn').inner_text() == 'Select…'
     assert not page.locator('#add-to-collection-btn').is_visible()
-    page.click('#select-mode-btn')
-    visible = [b for b in ('#select-mode-btn', '#add-to-collection-btn',
+    assert page.locator('#type-chips').is_visible()
+    bulk_action(page)
+    visible = [b for b in ('#bulk-cancel', '#add-to-collection-btn',
                            '#remove-from-collection-btn', '#pin-selected-btn', '#delete-selected-btn')
                if page.locator(b).is_visible()]
-    assert visible == ['#select-mode-btn', '#add-to-collection-btn', '#pin-selected-btn',
+    assert visible == ['#bulk-cancel', '#add-to-collection-btn', '#pin-selected-btn',
                        '#delete-selected-btn']
-    assert page.locator('#select-mode-btn').inner_text() == 'Cancel'
+    assert not page.locator('#type-chips').is_visible(), 'the strip takes the tags\' place'
+    page.click('#bulk-cancel')
+    assert page.locator('#type-chips').is_visible() and not page.locator('#bulk-strip').is_visible()
 
 
 def test_creating_a_collection_files_the_artifacts_under_one_card(gallery, page):
@@ -2161,7 +2189,7 @@ def test_opening_a_collection_shows_only_its_artifacts(gallery, page):
     assert sorted(shown_cards(page)) == ['claims.md', 'deck.md']
     assert page.locator('#file-count').inner_text() == '2 artifacts in this collection'
     chips = page.locator('.type-chip').all_inner_texts()
-    assert chips == ['All2', '.md2'], chips
+    assert chips == ['All2', 'Text2'], chips
     page.click('.crumb-home')
     page.wait_for_selector('#collection-bar', state='hidden')
     assert shown_cards(page) == ['Category Playbook', 'other.json', 'loose.md']
@@ -2205,8 +2233,9 @@ def test_search_reaches_inside_collections_and_says_where(gallery, page):
 
 def test_a_type_chip_reaches_inside_collections(gallery, page):
     seed_collection(gallery, page)
-    page.click('.type-chip[data-ext="md"]')
-    assert sorted(shown_cards(page)) == ['claims.md', 'deck.md', 'loose.md']
+    page.click('.type-chip[data-kind="text"]')
+    # .md and .json are both Text; deck and claims sit inside the collection.
+    assert sorted(shown_cards(page)) == ['claims.md', 'deck.md', 'loose.md', 'other.json']
 
 
 def test_adding_to_an_existing_collection_moves_from_another(gallery, page):
@@ -2291,7 +2320,7 @@ def test_the_default_colour_avoids_ones_in_use(gallery, page):
 def test_remove_from_collection_returns_artifacts_home(gallery, page):
     seed_collection(gallery, page)
     page.click('.collection-card:has-text("Category Playbook")')
-    page.click('#select-mode-btn')
+    bulk_action(page)
     assert page.locator('#remove-from-collection-btn').is_visible()
     page.check('.card:has-text("deck.md") .select-check')
     page.click('#remove-from-collection-btn')
@@ -3120,15 +3149,14 @@ def test_an_unsaved_paste_has_no_pin(gallery, page):
     assert page.locator('.card.unsaved .pin-btn').count() == 0
 
 
-def test_the_collection_bar_sits_under_the_action_row(gallery, page):
+def test_the_collection_bar_sits_under_the_header(gallery, page):
     seed_collection(gallery, page)
     page.click('.collection-card:has-text("Category Playbook")')
     page.wait_for_selector('#collection-bar.visible')
     g = page.evaluate("""() => {
         const r = s => document.querySelector(s).getBoundingClientRect();
-        return { actions: r('.home-actions').bottom, bar: r('#collection-bar').top,
-                 barBottom: r('#collection-bar').bottom, grid: r('#grid').top,
-                 title: r('.home-title').bottom };
+        return { actions: r('.home-header').bottom, bar: r('#collection-bar').top,
+                 barBottom: r('#collection-bar').bottom, grid: r('#grid').top };
     }""")
     assert g['actions'] <= g['bar'], g
     assert g['barBottom'] <= g['grid'], g
@@ -3317,13 +3345,15 @@ def test_the_bin_link_appears_with_its_count_and_restores(gallery, page):
     make_collection(gallery, 'Kit', ['deck.md'], color='teal')
     page.reload(wait_until='networkidle')
     wait_for_app(page)
-    assert page.locator('#bin-btn').is_hidden(), 'nothing in the bin, no link'
+    assert page.locator('#bin-count').text_content() == '', 'nothing in the bin, no number'
     page.click('.collection-card:has-text("Kit")')
     open_card(page, 'deck.md')
     page.click('#delete-btn')
     answer_question(page, 'delete')
     page.wait_for_selector('#homepage:not(.hidden)')
     page.click('#collection-bar .crumb-home')
+    page.wait_for_function("() => document.getElementById('bin-count').textContent === '1'")
+    page.click('#gear-btn')
     btn = page.locator('#bin-btn')
     btn.wait_for(state='visible')
     assert btn.inner_text().replace('\n', ' ').split() == ['Recycle', 'Bin', '1']
@@ -3340,7 +3370,8 @@ def test_the_bin_link_appears_with_its_count_and_restores(gallery, page):
     assert page.locator('.bin-empty-state').inner_text() == 'The Recycle Bin is empty.'
     page.keyboard.press('Escape')
     page.wait_for_selector('#bin-dialog', state='hidden')
-    assert btn.is_hidden()
+    assert page.locator('#bin-count').text_content() == ''
+    assert not page.locator('#gear-menu').is_visible(), 'choosing an item closes the menu'
     page.click('.collection-card:has-text("Kit")')
     page.wait_for_selector('.card:has-text("deck (restored).md")')
     assert (gallery.root / 'deck (restored).md').is_file()
@@ -3352,7 +3383,7 @@ def test_deleting_for_good_and_emptying_ask_first(gallery, page):
     gallery.post('/delete', {'files': ['a.md', 'b.md', 'c.md']})
     page.reload(wait_until='networkidle')
     wait_for_app(page)
-    page.click('#bin-btn')
+    from_gear(page, '#bin-btn')
     page.wait_for_selector('.bin-row')
     assert page.locator('#bin-summary').inner_text().startswith('3 artifacts, 3 B.')
     page.locator('.bin-row:has-text("b.md") button:text-is("Delete")').click()
@@ -3392,21 +3423,23 @@ def test_the_question_holds_everything_until_it_is_answered(gallery, page):
     assert in_bin(gallery) == ['keeper.md']
 
 
-COUNT_LOOK = """n => { setBinCount(n);
+COUNT_LOOK = """n => { setBinCount(n); openGearMenu();
     const el = document.getElementById('bin-count'), cs = getComputedStyle(el);
-    const btn = getComputedStyle(document.getElementById('bin-btn'));
+    const btn = getComputedStyle(document.getElementById('gear-menu'));
     const rgb = c => { const x = document.createElement('canvas').getContext('2d');
         x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
     const lum = ([r, g, b]) => [r, g, b].map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
         .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
     const a = lum(rgb(cs.color)), b = lum(rgb(btn.backgroundColor));
-    return { cls: el.className, size: parseFloat(cs.fontSize), text: el.textContent,
+    const words = parseFloat(getComputedStyle(document.querySelector('#bin-btn .menu-label')).fontSize);
+    return { cls: el.className, size: parseFloat(cs.fontSize) - words, text: el.textContent,
              contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; }"""
 
 
+# size: pixels above the words "Recycle Bin" beside it; never below them, one more per artifact past 50.
 @pytest.mark.parametrize('n,look,size', [
-    (1, '', 12), (9, '', 12), (10, 'warn', 12), (19, 'warn', 12), (20, 'alarm', 12),
-    (50, 'alarm', 12), (51, 'alarm', 13), (60, 'alarm', 22), (1000, 'alarm', 962),
+    (1, '', 0), (9, '', 0), (10, 'warn', 0), (19, 'warn', 0), (20, 'alarm', 0),
+    (50, 'alarm', 0), (51, 'alarm', 1), (60, 'alarm', 10), (1000, 'alarm', 950),
 ])
 def test_the_bin_count_gets_louder_as_the_bin_fills(gallery, page, n, look, size):
     page.reload(wait_until='networkidle')
@@ -3414,7 +3447,7 @@ def test_the_bin_count_gets_louder_as_the_bin_fills(gallery, page, n, look, size
     got = page.evaluate(COUNT_LOOK, n)
     assert got['cls'].split() == ['bin-count'] + ([look] if look else []), got
     assert got['size'] == size and got['text'] == str(n), got
-    assert got['contrast'] >= 4.5, f'count text {got["contrast"]:.2f}:1 on the button'
+    assert got['contrast'] >= 4.5, f'count text {got["contrast"]:.2f}:1 on the menu'
 
 
 def test_the_real_count_follows_the_bin(gallery, page):
@@ -3434,8 +3467,11 @@ def test_leaving_a_collection_returns_to_where_the_homepage_was(gallery, page):
     make_collection(gallery, 'Aaa first', [f'item{i:02d}.md' for i in range(12)])
     page.reload(wait_until='networkidle')
     wait_for_app(page)
-    # The collection card leads the grid; scroll a little so it stays reachable.
-    scroll_to(page, 300)
+    # The collection card leads the grid; scroll a little, keeping its centre
+    # below the fixed header, or the click scrolls it back into view first.
+    scroll_to(page, 100)
+    assert page.evaluate("""() => { const r = document.querySelector('.collection-card').getBoundingClientRect();
+        return (r.top + r.bottom) / 2 > document.querySelector('.home-header').getBoundingClientRect().bottom; }""")
     page.click('.collection-card')
     page.wait_for_selector('#collection-bar.visible')
     assert page.evaluate('window.scrollY') == 0, 'a collection opens at its top'
@@ -3446,7 +3482,7 @@ def test_leaving_a_collection_returns_to_where_the_homepage_was(gallery, page):
     assert abs(page.evaluate('window.scrollY') - 600) < 2, 'Back lands where the collection was left'
     page.click('.crumb-home')
     page.wait_for_selector('#collection-bar', state='hidden')
-    assert abs(page.evaluate('window.scrollY') - 300) < 2
+    assert abs(page.evaluate('window.scrollY') - 100) < 2
 
 
 def test_an_unreadable_store_is_reported_on_the_page(gallery, page):
@@ -3467,3 +3503,127 @@ def test_no_uncaught_page_errors(gallery, page):
     page.keyboard.press('Escape')
     page.keyboard.press('Escape')
     assert page.errors == []
+
+
+# ── the header: fixed, search at the centre, the gear, Bulk action ─────
+
+def seeded_home(gallery, page, n=30):
+    for i in range(n):
+        gallery.write(f'doc{i:02d}.md', f'# {i}\n')
+    gallery.write('a.html', TALL_HTML)
+    gallery.write('t.csv', 'a,b\n1,2\n')
+    make_collection(gallery, 'Kit', ['doc00.md', 'doc01.md'], color='teal')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+
+
+def test_the_header_stays_while_the_cards_scroll(gallery, page):
+    seeded_home(gallery, page)
+    # Firefox moves about one screen per wheel turn, however big the turn.
+    for _ in range(6):
+        page.mouse.wheel(0, 2500)
+        page.wait_for_timeout(300)
+        if page.evaluate('scrollY') > 1000:
+            break
+    assert page.evaluate('scrollY') > 1000, 'the page did not scroll'
+    r = page.evaluate("""() => { const h = document.querySelector('.home-header').getBoundingClientRect();
+        return { top: h.top, height: h.height, search: document.getElementById('search').getBoundingClientRect().top }; }""")
+    assert r['top'] == 0 and r['height'] > 0 and r['search'] > 0, r
+
+
+@pytest.mark.parametrize('width', [1440, 1024, 800])
+def test_search_sits_at_the_centre_of_the_screen(gallery, page, width):
+    seeded_home(gallery, page, n=3)
+    page.set_viewport_size({'width': width, 'height': 800})
+    page.wait_for_timeout(100)
+    m = page.evaluate("""() => { const s = document.querySelector('.search-wrap').getBoundingClientRect();
+        const t = document.querySelector('.home-title').getBoundingClientRect();
+        const g = document.getElementById('gear-btn').getBoundingClientRect();
+        return { off: (s.left + s.right) / 2 - document.documentElement.clientWidth / 2,
+                 clearLeft: s.left - t.right, clearRight: g.left - s.right, w: s.width,
+                 docW: document.documentElement.scrollWidth, vw: innerWidth }; }""")
+    assert abs(m['off']) <= 1, m
+    assert m['clearLeft'] > 0 and m['clearRight'] > 0 and m['w'] >= 200, m
+    assert m['docW'] <= m['vw'], m
+
+
+def test_every_card_is_one_size_collections_included(gallery, page):
+    seeded_home(gallery, page, n=6)
+    sizes = page.evaluate("""() => [...document.querySelectorAll('#grid > .card')]
+        .filter(c => c.offsetParent !== null)
+        .map(c => { const r = c.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height)
+                    + (c.classList.contains('collection-card') ? ' c' : ''); })""")
+    assert any(s.endswith(' c') for s in sizes), sizes
+    assert len({s.split()[0] for s in sizes}) == 1, sizes
+
+
+def test_the_gear_menu_opens_moves_and_closes(gallery, page):
+    seeded_home(gallery, page, n=2)
+    assert not page.locator('#gear-menu').is_visible()
+    page.click('#gear-btn')
+    assert page.locator('#gear-btn').get_attribute('aria-expanded') == 'true'
+    items = page.locator('#gear-menu [role="menuitem"]').all_inner_texts()
+    assert [i.split('\n')[0].strip() for i in items] == ['Import files', 'Recycle Bin', 'Bulk action'], items
+    assert page.evaluate('document.activeElement.id') == 'import-btn'
+    page.keyboard.press('ArrowDown')
+    assert page.evaluate('document.activeElement.id') == 'bin-btn'
+    page.keyboard.press('ArrowUp')
+    page.keyboard.press('ArrowUp')
+    assert page.evaluate('document.activeElement.id') == 'select-mode-btn', 'wraps round'
+    page.keyboard.press('Escape')
+    assert not page.locator('#gear-menu').is_visible()
+    assert page.evaluate('document.activeElement.id') == 'gear-btn'
+    assert page.locator('#gear-btn').get_attribute('aria-expanded') == 'false'
+    page.click('#gear-btn')
+    page.mouse.click(5, 600)
+    assert not page.locator('#gear-menu').is_visible(), 'a click elsewhere closes it'
+    assert page.locator('#version-badge').text_content() != '', 'the version is in the menu'
+
+
+def test_bulk_action_takes_the_tag_row_and_keeps_the_header_height(gallery, page):
+    seeded_home(gallery, page, n=4)
+    before = page.evaluate("document.querySelector('.home-header').getBoundingClientRect().height")
+    bulk_action(page)
+    after = page.evaluate("document.querySelector('.home-header').getBoundingClientRect().height")
+    assert abs(after - before) <= 1, (before, after)
+    assert page.locator('#bulk-strip').is_visible() and not page.locator('#type-chips').is_visible()
+    assert page.evaluate('document.activeElement.id') == 'bulk-cancel'
+    assert page.locator('#search').is_editable(), 'search still narrows the wall while picking'
+
+
+def test_in_bulk_action_a_click_ticks_the_card(gallery, page):
+    seeded_home(gallery, page, n=4)
+    bulk_action(page)
+    page.click('.card:has(.card-name:text-is("doc02.md")) .card-preview')
+    page.click('.card:has(.card-name:text-is("doc03.md")) .card-preview')
+    assert page.locator('#bulk-count').inner_text() == '2 selected'
+    assert not page.locator('#detail-view.visible').count(), 'a click picks; it does not open'
+    page.click('.card:has(.card-name:text-is("doc02.md")) .card-preview')
+    assert page.locator('#bulk-count').inner_text() == '1 selected'
+    page.keyboard.press('Escape')
+    assert not page.locator('body.select-mode').count()
+    assert page.locator('#type-chips').is_visible()
+    assert page.locator('.card .select-check:checked').count() == 0, 'leaving drops the picks'
+    page.click('.card:has(.card-name:text-is("doc03.md")) .card-preview')
+    page.wait_for_selector('#detail-view.visible')
+
+
+def test_one_collections_tag_shows_the_collections(gallery, page):
+    seeded_home(gallery, page, n=4)
+    make_collection(gallery, 'Second', ['doc02.md'], color='violet')
+    page.reload(wait_until='networkidle')
+    wait_for_app(page)
+    got = [(c['kind'], c['count']) for c in chips(page)]
+    assert got == [('', 6), ('page', 1), ('text', 4), ('table', 1), ('collections', 2)], got
+    page.click('.type-chip[data-kind="collections"]')
+    page.wait_for_timeout(200)
+    names = visual_sequence(page)
+    assert names == ['Kit', 'Second'], names
+    assert page.locator('.type-chip[data-kind="collections"]').get_attribute('aria-pressed') == 'true'
+    page.fill('#search', 'sec')
+    page.wait_for_timeout(300)
+    assert visual_sequence(page) == ['Second']
+    page.fill('#search', '')
+    page.click('.collection-card:has-text("Kit")')
+    page.wait_for_selector('#collection-bar.visible')
+    assert page.locator('.type-chip[data-kind="collections"]').count() == 0, 'no collections inside one'
